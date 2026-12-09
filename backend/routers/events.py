@@ -4,8 +4,9 @@ from firebase_admin import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter 
 from google.cloud.firestore_v1.field_path import FieldPath 
 import datetime
-import json 
-from dateutil import rrule 
+import itertools
+import json
+from dateutil import rrule
 
 from dependencies.database import get_db
 from dependencies.rbac import RBACUser, require_permission, is_sysadmin_check
@@ -31,6 +32,53 @@ async def _get_user_details(db: firestore.AsyncClient, user_id: str) -> dict:
     user_ref = db.collection(USERS_COLLECTION).document(user_id)
     user_doc = await user_ref.get() 
     return user_doc.to_dict() if user_doc.exists else {}
+
+def _generate_bounded_instance_starts(recurrence_rule_str: str, dtstart: datetime.datetime, max_count: int = 10000) -> Optional[Set[datetime.datetime]]:
+    """Returns the full set of occurrence start times for a COUNT- or UNTIL-bounded
+    recurrence rule, or None if the rule is unbounded (nothing to prune) or unparseable."""
+    rule_upper = recurrence_rule_str.upper()
+    if "COUNT=" not in rule_upper and "UNTIL=" not in rule_upper:
+        return None
+    try:
+        ruleset = rrule.rrulestr(recurrence_rule_str, dtstart=dtstart)
+        occurrences = itertools.islice(ruleset, 0, max_count)
+        return {
+            (occ if occ.tzinfo else occ.replace(tzinfo=datetime.timezone.utc))
+            for occ in occurrences
+        }
+    except (ValueError, TypeError):
+        return None
+
+async def _prune_orphaned_instance_assignments(db: firestore.AsyncClient, event_id: str, new_recurrence_rule: Optional[str], new_dtstart: datetime.datetime) -> int:
+    """Deletes assignments tied to a specific event occurrence that's no longer
+    produced by the event's (possibly just-edited) recurrence rule — e.g. when an
+    admin reduces an "ends after N occurrences" count, signups for the dropped
+    occurrences become orphaned and should be removed. Returns count deleted."""
+    if new_recurrence_rule:
+        valid_starts = _generate_bounded_instance_starts(new_recurrence_rule, new_dtstart)
+        if valid_starts is None:
+            return 0  # unbounded or unparseable; nothing to safely prune
+    else:
+        valid_starts = {new_dtstart}
+
+    valid_isoformats = {dt.isoformat() for dt in valid_starts}
+
+    deleted_count = 0
+    assignments_query = db.collection(ASSIGNMENTS_COLLECTION) \
+        .where(filter=FieldFilter("assignableType", "==", "event")) \
+        .where(filter=FieldFilter("assignableId", "==", event_id))
+    async for assign_doc in assignments_query.stream():
+        instance_dt = assign_doc.to_dict().get("event_instance_start_date_time")
+        if instance_dt is None:
+            continue
+        if instance_dt.tzinfo is None:
+            instance_dt = instance_dt.replace(tzinfo=datetime.timezone.utc)
+        if instance_dt.isoformat() not in valid_isoformats:
+            await assign_doc.reference.delete()
+            deleted_count += 1
+    if deleted_count:
+        print(f"Pruned {deleted_count} orphaned instance assignment(s) for event {event_id} after recurrence update.")
+    return deleted_count
 
 async def _get_working_group_names_map(db: firestore.AsyncClient, wg_ids: List[str]) -> Dict[str, str]:
     if not wg_ids: return {}
@@ -226,6 +274,10 @@ async def update_event(
 
         update_data_dict["updatedAt"] = firestore.SERVER_TIMESTAMP
         await doc_ref.update(update_data_dict)
+
+        if "recurrence_rule" in update_data_dict or "dateTime" in update_data_dict:
+            new_recurrence_rule = update_data_dict.get("recurrence_rule", existing_event_data.get("recurrence_rule"))
+            await _prune_orphaned_instance_assignments(db, event_id, new_recurrence_rule, final_start_time)
 
         updated_event_doc = await doc_ref.get()
         response_data = updated_event_doc.to_dict()
