@@ -52,6 +52,37 @@ const rruleFreqMap: { [key: number]: FrequencyOption } = {
   [RRule.DAILY]: 'DAILY', [RRule.WEEKLY]: 'WEEKLY', [RRule.MONTHLY]: 'MONTHLY',
 };
 
+/** Parses an RRULE string into our options shape, or null if it doesn't parse to a usable rule. */
+const parseRRuleToOptions = (ruleStr: string, dtStart: Date): RRuleOptionsState | null => {
+  const ruleInput = rrulestr(ruleStr, { unfold: true, dtstart: dtStart });
+  let parsedRRuleOpts: RRule.Options | null = null;
+  if (ruleInput instanceof RRule) parsedRRuleOpts = ruleInput.options;
+  else if (ruleInput instanceof RRuleSet) {
+    const rrules = ruleInput.rrules();
+    if (rrules.length > 0) parsedRRuleOpts = rrules[0].options;
+  }
+  if (!parsedRRuleOpts) return null;
+
+  const freqOption = rruleFreqMap[parsedRRuleOpts.freq as RRuleFrequency] || 'WEEKLY';
+  const parsedUntil = parsedRRuleOpts.until ? new Date(parsedRRuleOpts.until) : null;
+  let byweekdayNumbers: number[] = [];
+  if (parsedRRuleOpts.byweekday) {
+    if (Array.isArray(parsedRRuleOpts.byweekday)) byweekdayNumbers = parsedRRuleOpts.byweekday.map(wd => (typeof wd === 'number' ? wd : wd.weekday)).sort((a, b) => a - b);
+    else byweekdayNumbers = [typeof parsedRRuleOpts.byweekday === 'number' ? parsedRRuleOpts.byweekday : parsedRRuleOpts.byweekday.weekday];
+  }
+  let bymonthdayValue: number | null = null;
+  if (parsedRRuleOpts.bymonthday) {
+    if (Array.isArray(parsedRRuleOpts.bymonthday) && parsedRRuleOpts.bymonthday.length > 0) bymonthdayValue = parsedRRuleOpts.bymonthday[0];
+    else if (typeof parsedRRuleOpts.bymonthday === 'number') bymonthdayValue = parsedRRuleOpts.bymonthday;
+  }
+  return {
+    freq: freqOption, interval: parsedRRuleOpts.interval || 1, byweekday: byweekdayNumbers, bymonthday: bymonthdayValue,
+    endCondition: parsedRRuleOpts.until ? 'ON_DATE' : parsedRRuleOpts.count ? 'AFTER_OCCURRENCES' : 'NEVER',
+    until: parsedUntil && isValidDate(parsedUntil) ? format(parsedUntil, 'yyyy-MM-dd') : '',
+    count: parsedRRuleOpts.count || null,
+  };
+};
+
 const calculateDefaultOptions = (dtStartInput: Date | null): RRuleOptionsState => {
     const dtStart = dtStartInput || new Date(); 
     const isValidDt = dtStartInput && isValidDate(dtStartInput);
@@ -98,39 +129,12 @@ const CustomRRuleGenerator: React.FC<CustomRRuleGeneratorProps> = ({
         return; 
     }
 
-    if (value) { 
+    if (value) {
       let successfullyParsed = false;
-      let newOptionsState: RRuleOptionsState | null = null;
       try {
-        const ruleInput = rrulestr(value, { unfold: true, dtstart: currentDtStart });
-        let parsedRRuleOpts: RRule.Options | null = null;
-
-        if (ruleInput instanceof RRule) parsedRRuleOpts = ruleInput.options;
-        else if (ruleInput instanceof RRuleSet) {
-          const rrules = ruleInput.rrules();
-          if (rrules.length > 0) parsedRRuleOpts = rrules[0].options;
-        }
-        
-        if (parsedRRuleOpts) {
-          const freqOption = rruleFreqMap[parsedRRuleOpts.freq as RRuleFrequency] || 'WEEKLY';
-          const parsedUntil = parsedRRuleOpts.until ? new Date(parsedRRuleOpts.until) : null;
-          let byweekdayNumbers: number[] = [];
-          if (parsedRRuleOpts.byweekday) {
-            if (Array.isArray(parsedRRuleOpts.byweekday)) byweekdayNumbers = parsedRRuleOpts.byweekday.map(wd => (typeof wd === 'number' ? wd : wd.weekday)).sort((a,b) => a-b);
-            else byweekdayNumbers = [typeof parsedRRuleOpts.byweekday === 'number' ? parsedRRuleOpts.byweekday : parsedRRuleOpts.byweekday.weekday];
-          }
-          let bymonthdayValue: number | null = null;
-          if (parsedRRuleOpts.bymonthday) {
-            if (Array.isArray(parsedRRuleOpts.bymonthday) && parsedRRuleOpts.bymonthday.length > 0) bymonthdayValue = parsedRRuleOpts.bymonthday[0];
-            else if (typeof parsedRRuleOpts.bymonthday === 'number') bymonthdayValue = parsedRRuleOpts.bymonthday;
-          }
-          newOptionsState = {
-            freq: freqOption, interval: parsedRRuleOpts.interval || 1, byweekday: byweekdayNumbers, bymonthday: bymonthdayValue,
-            endCondition: parsedRRuleOpts.until ? 'ON_DATE' : parsedRRuleOpts.count ? 'AFTER_OCCURRENCES' : 'NEVER',
-            until: parsedUntil && isValidDate(parsedUntil) ? format(parsedUntil, 'yyyy-MM-dd') : '',
-            count: parsedRRuleOpts.count || null,
-          };
-          if (!deepEqual(options, newOptionsState)) { 
+        const newOptionsState = parseRRuleToOptions(value, currentDtStart);
+        if (newOptionsState) {
+          if (!deepEqual(options, newOptionsState)) {
             setOptions(newOptionsState);
           }
           successfullyParsed = true;
@@ -205,15 +209,21 @@ const CustomRRuleGenerator: React.FC<CustomRRuleGeneratorProps> = ({
     try {
       const rule = new RRule(rruleOptions as RRule.Options);
       const newRuleString = rule.toString();
-      // newRuleString always faithfully round-trips back to the current
-      // `options` (RRule.js is deterministic), so re-parsing it just to
-      // compare against `options` before committing was a no-op at best —
-      // and since it always matched, it silently skipped onChange on every
-      // valid change, including COUNT/UNTIL. The `newRuleString !== value`
-      // check above is sufficient on its own to avoid redundant commits;
-      // the value-parsing effect's own deepEqual check prevents any loop.
       if (newRuleString !== value) {
-        onChange(newRuleString);
+        // Compare against what `value` currently MEANS (its parsed
+        // options), not its raw text — regenerating the string reformats
+        // DTSTART from `eventStartDate` fresh each time, which can differ
+        // trivially from the DTSTART already embedded in `value` even when
+        // nothing the user cares about has changed. Committing in that
+        // case would create an onChange <-> value-parse loop (the "Ends"
+        // section appearing to keep refreshing). Only commit when the
+        // current `options` actually differ from what `value` represents.
+        let currentValueOptions: RRuleOptionsState | null = null;
+        try { currentValueOptions = value ? parseRRuleToOptions(value, dtStart) : null; } catch { /* treat as different */ }
+
+        if (!currentValueOptions || !deepEqual(options, currentValueOptions)) {
+          onChange(newRuleString);
+        }
       }
     } catch (e) {
       console.error("[CustomRRuleGenerator] Error generating RRULE string:", e, "Options:", rruleOptions);
