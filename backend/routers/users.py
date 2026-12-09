@@ -27,9 +27,24 @@ EVENTS_COLLECTION = "events"
 
 USER_DELETED_PLACEHOLDER_ID = "deleted_user_placeholder"
 
+def _normalize_skills(skills_raw: Any) -> List[Dict[str, Any]]:
+    """Converts legacy plain-string skill entries (from the pre-structured
+    "one per line" textarea) into the current {type, value}/{type, language, proficiencies} shape."""
+    if not isinstance(skills_raw, list):
+        return []
+    normalized: List[Dict[str, Any]] = []
+    for item in skills_raw:
+        if isinstance(item, str):
+            for line in item.split("\n"):
+                line = line.strip()
+                if line:
+                    normalized.append({"type": "other", "value": line})
+        elif isinstance(item, dict):
+            normalized.append(item)
+    return normalized
+
 def _sanitize_user_data_fields(user_data: Dict[str, Any]) -> Dict[str, Any]:
-    if not isinstance(user_data.get("skills"), list):
-        user_data["skills"] = []
+    user_data["skills"] = _normalize_skills(user_data.get("skills"))
     if not isinstance(user_data.get("qualifications"), list):
         user_data["qualifications"] = []
     if not isinstance(user_data.get("trainings"), list):
