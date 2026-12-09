@@ -170,11 +170,22 @@ const CustomRRuleGenerator: React.FC<CustomRRuleGeneratorProps> = ({
     if ((options.freq === 'WEEKLY' && options.byweekday.length === 0) ||
         (options.freq === 'MONTHLY' && !options.bymonthday) ||
         options.interval < 1) {
-      if (value !== "") onChange(""); 
-      return; 
+      if (value !== "") onChange("");
+      return;
     }
 
-    const rruleOptions: Partial<RRule.Options> = { 
+    // If "Ends: After N occurrences" or "Ends: On date" is selected but the
+    // count/date hasn't been filled in yet (e.g. mid-edit), don't generate or
+    // commit a rule yet. Otherwise we'd commit an infinite (no COUNT/UNTIL)
+    // rule, which then round-trips through the value-parsing effect above
+    // and resets endCondition back to 'NEVER', silently discarding the
+    // user's "Ends After/On" choice.
+    if ((options.endCondition === 'AFTER_OCCURRENCES' && (!options.count || options.count <= 0)) ||
+        (options.endCondition === 'ON_DATE' && !options.until)) {
+      return;
+    }
+
+    const rruleOptions: Partial<RRule.Options> = {
       freq: RRule[options.freq] as RRuleFrequency,
       interval: options.interval,
       dtstart: dtStart, 
