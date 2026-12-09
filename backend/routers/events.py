@@ -7,6 +7,7 @@ import datetime
 import itertools
 import json
 from dateutil import rrule
+from dateutil.relativedelta import relativedelta
 
 from dependencies.database import get_db
 from dependencies.rbac import RBACUser, require_permission, is_sysadmin_check
@@ -25,6 +26,7 @@ USERS_COLLECTION = "users"
 WORKING_GROUPS_COLLECTION = "workingGroups"
 GLOBAL_WG_ID = "organization-wide"  # Fixed ID for the global working group
 MAX_FIRESTORE_IN_QUERY_LIMIT = 30
+MAX_RECURRENCE_SPAN_MONTHS = 3  # A recurring event's last occurrence must fall within this many months of its start
 
 
 async def _get_user_details(db: firestore.AsyncClient, user_id: str) -> dict:
@@ -48,6 +50,24 @@ def _generate_bounded_instance_starts(recurrence_rule_str: str, dtstart: datetim
         }
     except (ValueError, TypeError):
         return None
+
+def _validate_recurrence_span(recurrence_rule_str: str, dtstart: datetime.datetime) -> None:
+    """Raises ValueError if the rule doesn't end (COUNT/UNTIL) within
+    MAX_RECURRENCE_SPAN_MONTHS of dtstart. Open-ended rules always fail
+    this, since they never end at all."""
+    if dtstart.tzinfo is None:
+        dtstart = dtstart.replace(tzinfo=datetime.timezone.utc)
+    max_last_occurrence = dtstart + relativedelta(months=MAX_RECURRENCE_SPAN_MONTHS)
+    occurrences = _generate_bounded_instance_starts(recurrence_rule_str, dtstart)
+    if occurrences is None:
+        raise ValueError(
+            f"Recurring events must end (via an occurrence count or end date) within {MAX_RECURRENCE_SPAN_MONTHS} months of the start date."
+        )
+    last_occurrence = max(occurrences)
+    if last_occurrence > max_last_occurrence:
+        raise ValueError(
+            f"The last occurrence ({last_occurrence.date().isoformat()}) is more than {MAX_RECURRENCE_SPAN_MONTHS} months after the start date ({dtstart.date().isoformat()}). Please reduce the occurrence count or end date."
+        )
 
 async def _prune_orphaned_instance_assignments(db: firestore.AsyncClient, event_id: str, new_recurrence_rule: Optional[str], new_dtstart: datetime.datetime) -> int:
     """Deletes assignments tied to a specific event occurrence that's no longer
@@ -119,6 +139,7 @@ async def create_event(
         if new_event_dict.get("recurrence_rule"):
             try:
                 rrule.rrulestr(new_event_dict["recurrence_rule"], dtstart=new_event_dict["dateTime"])
+                _validate_recurrence_span(new_event_dict["recurrence_rule"], new_event_dict["dateTime"])
             except ValueError as e:
                 raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Invalid recurrence_rule format: {e}")
 
@@ -204,17 +225,17 @@ async def update_event(
         if not update_data_dict:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No update data provided.")
 
-        if "recurrence_rule" in update_data_dict and update_data_dict["recurrence_rule"] is not None:
+        effective_recurrence_rule = update_data_dict.get("recurrence_rule", existing_event_data.get("recurrence_rule"))
+        if effective_recurrence_rule and ("recurrence_rule" in update_data_dict or "dateTime" in update_data_dict):
             try:
                 dt_start_for_rrule = update_data_dict.get("dateTime", existing_event_data.get("dateTime"))
-                if not isinstance(dt_start_for_rrule, datetime.datetime): 
+                if not isinstance(dt_start_for_rrule, datetime.datetime):
                     dt_start_for_rrule = datetime.datetime.fromisoformat(str(dt_start_for_rrule).replace("Z", "+00:00"))
 
-                rrule.rrulestr(update_data_dict["recurrence_rule"], dtstart=dt_start_for_rrule)
+                rrule.rrulestr(effective_recurrence_rule, dtstart=dt_start_for_rrule)
+                _validate_recurrence_span(effective_recurrence_rule, dt_start_for_rrule)
             except ValueError as e:
                 raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Invalid recurrence_rule format: {e}")
-        elif "recurrence_rule" in update_data_dict and update_data_dict["recurrence_rule"] is None:
-            pass
 
 
         wg_names_to_populate_on_success = []

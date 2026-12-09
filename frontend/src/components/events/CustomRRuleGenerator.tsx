@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { RRule, RRuleSet, rrulestr, Weekday, Frequency as RRuleFrequency } from 'rrule';
-import { format, parseISO, isValid as isValidDate } from 'date-fns'; 
+import { format, parseISO, isValid as isValidDate, addMonths, isAfter } from 'date-fns';
+
+const MAX_RECURRENCE_SPAN_MONTHS = 3; // Keep in sync with backend's MAX_RECURRENCE_SPAN_MONTHS
 
 // Placeholder deepEqual for now - REPLACE WITH A ROBUST ONE from '@/lib/utils' or a library
 const deepEqual = (obj1: any, obj2: any): boolean => {
@@ -299,7 +301,47 @@ const CustomRRuleGenerator: React.FC<CustomRRuleGeneratorProps> = ({
     const newCount = parseInt(e.target.value, 10);
     setOptions(prev => ({ ...prev, count: newCount > 0 ? newCount : null }));
   };
-  
+
+  // Mirrors the backend's MAX_RECURRENCE_SPAN_MONTHS check so the admin sees
+  // the problem before submitting, instead of only after a failed save.
+  const recurrenceSpanWarning = useMemo((): string | null => {
+    if (!recurrenceEnabled) return null;
+    const dtStart = getValidDtStart(eventStartDate);
+    if (!dtStart) return null;
+
+    if (options.endCondition === 'NEVER') {
+      return `Recurring events must end (via an occurrence count or end date) within ${MAX_RECURRENCE_SPAN_MONTHS} months of the start date.`;
+    }
+    if ((options.freq === 'WEEKLY' && options.byweekday.length === 0) ||
+        (options.freq === 'MONTHLY' && !options.bymonthday) ||
+        (options.endCondition === 'AFTER_OCCURRENCES' && (!options.count || options.count <= 0)) ||
+        (options.endCondition === 'ON_DATE' && !options.until)) {
+      return null; // incomplete input; nothing to check yet
+    }
+
+    try {
+      const rruleOptions: Partial<RRule.Options> = { freq: RRule[options.freq] as RRuleFrequency, interval: options.interval, dtstart: dtStart, wkst: RRule.SU };
+      if (options.freq === 'WEEKLY') rruleOptions.byweekday = options.byweekday;
+      if (options.freq === 'MONTHLY' && options.bymonthday !== null) rruleOptions.bymonthday = options.bymonthday;
+      if (options.endCondition === 'ON_DATE' && options.until) {
+        const untilDate = parseISO(options.until + "T23:59:59Z");
+        if (isValidDate(untilDate)) rruleOptions.until = untilDate;
+      } else if (options.endCondition === 'AFTER_OCCURRENCES' && options.count) {
+        rruleOptions.count = options.count;
+      }
+      const rule = new RRule(rruleOptions as RRule.Options);
+      const allOccurrences = rule.all();
+      if (allOccurrences.length === 0) return null;
+      const lastOccurrence = allOccurrences[allOccurrences.length - 1];
+      const maxAllowed = addMonths(dtStart, MAX_RECURRENCE_SPAN_MONTHS);
+      if (isAfter(lastOccurrence, maxAllowed)) {
+        return `The last occurrence (${format(lastOccurrence, 'PPP')}) is more than ${MAX_RECURRENCE_SPAN_MONTHS} months after the start date. Please reduce the occurrence count or end date.`;
+      }
+    } catch { /* ignore; backend validates authoritatively on save */ }
+    return null;
+  }, [options, recurrenceEnabled, eventStartDate]);
+
+
   const inputBaseClass = "mt-1 block w-full px-3 py-2 h-9 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm dark:bg-gray-700 dark:text-white disabled:opacity-50";
   const labelBaseClass = "block text-sm font-medium text-gray-700 dark:text-gray-300";
   const smallInputClass = `${inputBaseClass} w-20 text-center`;
@@ -378,6 +420,12 @@ const CustomRRuleGenerator: React.FC<CustomRRuleGeneratorProps> = ({
                     </div>
                 )}
             </div>
+            {recurrenceSpanWarning && (
+              <p className="mt-2 text-xs text-red-600 dark:text-red-400 flex items-start">
+                <span className="material-icons text-sm mr-1">error_outline</span>
+                {recurrenceSpanWarning}
+              </p>
+            )}
           </div>
           <button type="button"
             onClick={() => { 
