@@ -203,45 +203,17 @@ const CustomRRuleGenerator: React.FC<CustomRRuleGeneratorProps> = ({
     }
     
     try {
-      const rule = new RRule(rruleOptions as RRule.Options); 
+      const rule = new RRule(rruleOptions as RRule.Options);
       const newRuleString = rule.toString();
+      // newRuleString always faithfully round-trips back to the current
+      // `options` (RRule.js is deterministic), so re-parsing it just to
+      // compare against `options` before committing was a no-op at best —
+      // and since it always matched, it silently skipped onChange on every
+      // valid change, including COUNT/UNTIL. The `newRuleString !== value`
+      // check above is sufficient on its own to avoid redundant commits;
+      // the value-parsing effect's own deepEqual check prevents any loop.
       if (newRuleString !== value) {
-        // Check if re-parsing newRuleString results in the same options
-        // to prevent loops from minor string formatting differences.
-        let reParsedOptsFromNewString: RRuleOptionsState | null = null;
-        try {
-            const tempRuleInput = rrulestr(newRuleString, { unfold: true, dtstart: dtStart });
-            let tempParsedRRuleOpts: RRule.Options | null = null;
-            if (tempRuleInput instanceof RRule) tempParsedRRuleOpts = tempRuleInput.options;
-            else if (tempRuleInput instanceof RRuleSet) {
-                const rrules = tempRuleInput.rrules();
-                if (rrules.length > 0) tempParsedRRuleOpts = rrules[0].options;
-            }
-            if (tempParsedRRuleOpts) {
-                const freqOpt = rruleFreqMap[tempParsedRRuleOpts.freq as RRuleFrequency] || 'WEEKLY';
-                const pUntil = tempParsedRRuleOpts.until ? new Date(tempParsedRRuleOpts.until) : null;
-                let bwday: number[] = [];
-                if (tempParsedRRuleOpts.byweekday) {
-                    if (Array.isArray(tempParsedRRuleOpts.byweekday)) bwday = tempParsedRRuleOpts.byweekday.map(wd => (typeof wd === 'number' ? wd : wd.weekday)).sort((a,b) => a-b);
-                    else bwday = [typeof tempParsedRRuleOpts.byweekday === 'number' ? tempParsedRRuleOpts.byweekday : tempParsedRRuleOpts.byweekday.weekday];
-                }
-                let bmday: number | null = null;
-                if (tempParsedRRuleOpts.bymonthday) {
-                    if (Array.isArray(tempParsedRRuleOpts.bymonthday) && tempParsedRRuleOpts.bymonthday.length > 0) bmday = tempParsedRRuleOpts.bymonthday[0];
-                    else if (typeof tempParsedRRuleOpts.bymonthday === 'number') bmday = tempParsedRRuleOpts.bymonthday;
-                }
-                reParsedOptsFromNewString = {
-                    freq: freqOpt, interval: tempParsedRRuleOpts.interval || 1, byweekday: bwday, bymonthday: bmday,
-                    endCondition: tempParsedRRuleOpts.until ? 'ON_DATE' : tempParsedRRuleOpts.count ? 'AFTER_OCCURRENCES' : 'NEVER',
-                    until: pUntil && isValidDate(pUntil) ? format(pUntil, 'yyyy-MM-dd') : '',
-                    count: tempParsedRRuleOpts.count || null,
-                };
-            }
-        } catch { /* ignore parsing error of self-generated string */ }
-
-        if (!reParsedOptsFromNewString || !deepEqual(options, reParsedOptsFromNewString)) {
-            onChange(newRuleString);
-        }
+        onChange(newRuleString);
       }
     } catch (e) {
       console.error("[CustomRRuleGenerator] Error generating RRULE string:", e, "Options:", rruleOptions);
