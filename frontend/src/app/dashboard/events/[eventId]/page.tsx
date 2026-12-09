@@ -89,7 +89,7 @@ export default function EventDetailPage() {
   const params = useParams();
   const pageEventId = params.eventId as string; 
 
-  const { user, idToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth();
+  const { user, idToken, sessionToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth();
   const [event, setEvent] = useState<EventDetail | null>(null);
   const [isLoadingEvent, setIsLoadingEvent] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -112,7 +112,7 @@ export default function EventDetailPage() {
       // This still uses apiClient, which is fine if it works for GET requests
       const result = await apiClient<EventDetail>({
         path: `/events/${pageEventId}`,
-        token: idToken,
+        token: sessionToken,
         method: 'GET',
       });
       if (!result.ok || !result.data) {
@@ -139,7 +139,7 @@ export default function EventDetailPage() {
       // This still uses apiClient
       const result = await apiClient<Assignment[]>({
         path: `/events/${currentEventId}/assignments`,
-        token: idToken,
+        token: sessionToken,
         method: 'GET',
       });
       if (!result.ok || !result.data) {
@@ -186,7 +186,7 @@ export default function EventDetailPage() {
         // This still uses apiClient
         const result = await apiClient({
             path: `/events/${event.id}/signup`,
-            token: idToken,
+            token: sessionToken,
             method: 'POST'
         });
         if (!result.ok) throw new Error(result.error?.message || 'Failed to sign up');
@@ -202,7 +202,7 @@ export default function EventDetailPage() {
         // This still uses apiClient
         const result = await apiClient({
             path: `/events/${event.id}/signup`,
-            token: idToken,
+            token: sessionToken,
             method: 'DELETE'
         });
         if (!result.ok && result.status !== 204) throw new Error(result.error?.message || 'Failed to withdraw');
@@ -215,9 +215,9 @@ export default function EventDetailPage() {
     setSelectedUserToAssign(selectedUser);
   };
 
-  const handleAssignVolunteer = async (e: React.FormEvent) => { 
+  const handleAssignVolunteer = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !event || !selectedUserToAssign) { // Check for user object for getIdToken
+    if (!user || !event || !selectedUserToAssign) {
         setAssignmentsError("User session, event details, or selected user is missing. Please select a user to add to signups.");
         return;
     }
@@ -233,54 +233,33 @@ export default function EventDetailPage() {
         return;
     }
 
-    const payload = { 
-        userId: selectedUserToAssign.id, 
-        assignableId: event.id, 
-        assignableType: 'event' as 'event', 
-        status: 'confirmed_admin' 
+    const payload = {
+        userId: selectedUserToAssign.id,
+        assignableId: event.id,
+        assignableType: 'event' as 'event',
+        status: 'confirmed_admin'
     };
-    
-    console.log("Attempting to create assignment with payload (direct fetch):", JSON.stringify(payload, null, 2));
 
     setActionInProgress(true); setError(null); setAssignmentsError(null);
     try {
-      const currentIdToken = await user.getIdToken(); // Get fresh token
-      const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL;
-      const response = await fetch(`${backendUrl}/events/${event.id}/assignments`, {
-        method: 'POST',
-        headers: { 
-            'Authorization': `Bearer ${currentIdToken}`,
-            'Content-Type': 'application/json' 
-        },
-        body: JSON.stringify(payload),
+      const result = await apiClient({
+          path: `/events/${event.id}/assignments`,
+          token: sessionToken,
+          method: 'POST',
+          data: payload,
       });
-
-      if (!response.ok) {
-        let errorDetail = 'Failed to add signup.';
-        try {
-            const errorData = await response.json();
-            errorDetail = errorData.detail || (errorData.message ? JSON.stringify(errorData.message) : errorDetail);
-            if (Array.isArray(errorData.detail)) { // Handle Pydantic's detailed error messages
-                errorDetail = errorData.detail.map((d: any) => `${d.loc.join('.')} - ${d.msg}`).join('; ');
-            }
-        } catch (jsonError) {
-            // If parsing error JSON fails, stick with a generic message or response status text
-            errorDetail = response.statusText || errorDetail;
-        }
-        throw new Error(`HTTP ${response.status}: ${errorDetail}`);
+      if (!result.ok) {
+        if (result.status === 401) { await logout(); router.push('/login'); return; }
+        throw new Error(result.error?.message || 'Failed to add signup.');
       }
-      
-      // Assuming successful response is 201 with the created assignment data
-      // const createdAssignment = await response.json(); 
-      // console.log("Assignment created:", createdAssignment);
 
-      setSelectedUserToAssign(null); 
-      await fetchEventAssignments(event.id); // Refresh assignments list (uses apiClient)
-      await fetchEventDetails(); // Refresh event details (uses apiClient)
-    } catch (err: any) { 
-        console.error("Error in handleAssignVolunteer (direct fetch):", err);
-        setAssignmentsError(`${err.message}`); 
-    } 
+      setSelectedUserToAssign(null);
+      await fetchEventAssignments(event.id);
+      await fetchEventDetails();
+    } catch (err: any) {
+        console.error("Error in handleAssignVolunteer:", err);
+        setAssignmentsError(`${err.message}`);
+    }
     finally { setActionInProgress(false); }
   };
 
@@ -291,7 +270,7 @@ export default function EventDetailPage() {
       // This still uses apiClient
       const result = await apiClient({
         path: `/events/${event.id}/assignments/${assignmentId}`,
-        token: idToken,
+        token: sessionToken,
         method: 'DELETE',
       });
       if (!result.ok && result.status !== 204) { 

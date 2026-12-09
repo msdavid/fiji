@@ -19,7 +19,7 @@ interface Role {
 
 export default function AdminRoleManagementPage() {
   const router = useRouter();
-  const { user, idToken, loading: authLoading, userProfile: adminUserProfile, fetchUserProfile, hasPrivilege } = useAuth();
+  const { user, idToken, sessionToken, loading: authLoading, userProfile: adminUserProfile, fetchUserProfile, hasPrivilege } = useAuth();
   const [roles, setRoles] = useState<Role[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +54,7 @@ export default function AdminRoleManagementPage() {
       const result = await apiClient<Role[]>({
         method: 'GET',
         path: '/roles',
-        token: idToken,
+        token: sessionToken,
       });
 
       if (!result.ok) {

@@ -24,7 +24,7 @@ export default function EditWorkingGroupPage() {
   const params = useParams();
   const groupId = params.groupId as string;
 
-  const { user, idToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
+  const { user, idToken, sessionToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
   
   const [formData, setFormData] = useState<WorkingGroupFormData>({
     groupName: '', description: '', status: 'active',
@@ -57,7 +57,7 @@ export default function EditWorkingGroupPage() {
     setIsLoading(true); setError(null);
     
     const result: ApiResponse<WorkingGroup> = await apiClient<WorkingGroup>({
-      path: `/working-groups/${groupId}`, token: idToken, method: 'GET',
+      path: `/working-groups/${groupId}`, token: sessionToken, method: 'GET',
     });
 
     setIsLoading(false);
@@ -107,7 +107,7 @@ export default function EditWorkingGroupPage() {
     }
       
     const result: ApiResponse<any> = await apiClient({ // Expect any or no content for PUT
-      path: `/working-groups/${groupId}`, token: idToken, method: 'PUT', data: payload,
+      path: `/working-groups/${groupId}`, token: sessionToken, method: 'PUT', data: payload,
     });
     
     setIsSubmitting(false);
@@ -129,7 +129,7 @@ export default function EditWorkingGroupPage() {
     setIsDeleting(true); setDeleteError(null);
     
     const result: ApiResponse<any> = await apiClient({ // Expect any or no content for DELETE
-        path: `/working-groups/${groupId}`, token: idToken, method: 'DELETE',
+        path: `/working-groups/${groupId}`, token: sessionToken, method: 'DELETE',
     });
 
     setIsDeleting(false);

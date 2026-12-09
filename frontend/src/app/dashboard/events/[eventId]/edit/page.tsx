@@ -80,7 +80,7 @@ export default function EditEventPage() {
   const searchParams = useSearchParams(); 
   const eventId = params.eventId as string;
 
-  const { user, loading: authLoading, userProfile, hasPrivilege, idToken } = useAuth(); 
+  const { user, loading: authLoading, userProfile, hasPrivilege, idToken, sessionToken } = useAuth(); 
   const [formData, setFormData] = useState<Partial<EventFormData>>({ icon: 'event', workingGroupIds: [], recurrenceRule: '' }); 
   const [isLoadingEvent, setIsLoadingEvent] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +111,7 @@ export default function EditEventPage() {
       try {
         const result = await apiClient<WorkingGroup[]>({
           path: '/working-groups?fields=id,groupName,name', 
-          token: idToken,
+          token: sessionToken,
           method: 'GET',
         });
         if (result.ok && result.data) {
@@ -137,7 +137,7 @@ export default function EditEventPage() {
     try {
       const result = await apiClient<EventFormData>({ 
         path: `/events/${eventId}`, 
-        token: idToken,
+        token: sessionToken,
         method: 'GET',
       });
 
@@ -194,7 +194,7 @@ export default function EditEventPage() {
         setSelectedOrganizerName(`${eventData.organizerFirstName} ${eventData.organizerLastName} (${eventData.organizerEmail || 'email missing'})`);
       } else if (eventData.organizerUserId) {
         try {
-            const orgResult = await apiClient<UserSearchResult>({ path: `/users/${eventData.organizerUserId}`, token: idToken, method: 'GET' });
+            const orgResult = await apiClient<UserSearchResult>({ path: `/users/${eventData.organizerUserId}`, token: sessionToken, method: 'GET' });
             if (orgResult.ok && orgResult.data) {
                 const orgData = orgResult.data;
                 setSelectedOrganizerName(`${orgData.firstName} ${orgData.lastName} (${orgData.email})`);
@@ -313,7 +313,7 @@ export default function EditEventPage() {
     try {
       const result = await apiClient<UserSearchResult[]>({
         path: `/users/search?q=${encodeURIComponent(query)}`,
-        token: idToken,
+        token: sessionToken,
         method: 'GET',
       });
       if (result.ok && result.data) {
@@ -420,7 +420,7 @@ export default function EditEventPage() {
 
 
       const result = await apiClient({
-        path: `/events/${eventId}`, token: idToken, method: 'PUT', data: payloadToSend, 
+        path: `/events/${eventId}`, token: sessionToken, method: 'PUT', data: payloadToSend, 
       });
 
       if (!result.ok) { 
@@ -458,7 +458,7 @@ export default function EditEventPage() {
     if (window.confirm(`Are you sure you want to delete the event "${formData.eventName || 'this event'}"? This action cannot be undone.`)) {
       setDeleting(true); setError(null); setSuccessMessage(null);
       try {
-        const result = await apiClient({ path: `/events/${eventId}`, token: idToken, method: 'DELETE', });
+        const result = await apiClient({ path: `/events/${eventId}`, token: sessionToken, method: 'DELETE', });
         if (!result.ok && result.status !== 204) { throw new Error(result.error?.message || `Failed to delete event (status: ${result.status})`); }
         alert('Event deleted successfully!'); 
         localStorage.removeItem(`eventFormDraft-${eventId}`); 

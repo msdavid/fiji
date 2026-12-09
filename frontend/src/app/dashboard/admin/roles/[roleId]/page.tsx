@@ -52,7 +52,7 @@ export default function RoleDetailPage() {
   const params = useParams();
   const roleId = params.roleId as string; 
 
-  const { user, idToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
+  const { user, idToken, sessionToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
   
   const [roleDetails, setRoleDetails] = useState<RoleDetails | null>(null);
   const [assignedUsers, setAssignedUsers] = useState<UserAssignment[]>([]); 
@@ -79,7 +79,7 @@ export default function RoleDetailPage() {
     setIsLoading(true); setPageError(null);
     
     const result: ApiResponse<RoleDetails> = await apiClient<RoleDetails>({
-      path: `/roles/${roleId}`, token: idToken, method: 'GET',
+      path: `/roles/${roleId}`, token: sessionToken, method: 'GET',
     });
     
     setIsLoading(false);
@@ -98,7 +98,7 @@ export default function RoleDetailPage() {
     setActionInProgress(true); setAssignmentError(null); 
     
     const result: ApiResponse<UserAssignment[]> = await apiClient<UserAssignment[]>({ 
-      path: `/users?roleId=${roleId}`, token: idToken, method: 'GET',
+      path: `/users?roleId=${roleId}`, token: sessionToken, method: 'GET',
     });
     
     setActionInProgress(false);
@@ -141,7 +141,7 @@ export default function RoleDetailPage() {
     setActionInProgress(true); setAssignmentError(null);
     
     const result: ApiResponse<any> = await apiClient({
-      path: `/users/${selectedUserToAssign.id}/roles/${roleId}`, token: idToken, method: 'POST', 
+      path: `/users/${selectedUserToAssign.id}/roles/${roleId}`, token: sessionToken, method: 'POST', 
     });
     
     setActionInProgress(false);
@@ -161,7 +161,7 @@ export default function RoleDetailPage() {
     setActionInProgress(true); setAssignmentError(null);
     
     const result: ApiResponse<any> = await apiClient({
-      path: `/users/${userIdToUnassign}/roles/${roleId}`, token: idToken, method: 'DELETE',
+      path: `/users/${userIdToUnassign}/roles/${roleId}`, token: sessionToken, method: 'DELETE',
     });
 
     setActionInProgress(false);

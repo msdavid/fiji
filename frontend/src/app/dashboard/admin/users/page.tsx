@@ -23,7 +23,7 @@ interface UserProfile {
 
 export default function AdminUserManagementPage() {
   const router = useRouter();
-  const { user, idToken, loading: authLoading, userProfile: adminUserProfile, fetchUserProfile, hasPrivilege } = useAuth();
+  const { user, idToken, sessionToken, loading: authLoading, userProfile: adminUserProfile, fetchUserProfile, hasPrivilege } = useAuth();
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null); 
@@ -51,7 +51,7 @@ export default function AdminUserManagementPage() {
       const result = await apiClient<UserProfile[]>({
         method: 'GET',
         path: '/users?limit=200',
-        token: idToken,
+        token: sessionToken,
       });
       
       if (!result.ok) {

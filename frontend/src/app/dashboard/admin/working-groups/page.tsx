@@ -21,7 +21,7 @@ interface WorkingGroup {
 
 export default function WorkingGroupsListPage() {
   const router = useRouter();
-  const { user, idToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege } = useAuth();
+  const { user, idToken, sessionToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege } = useAuth();
   const [workingGroups, setWorkingGroups] = useState<WorkingGroup[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +42,7 @@ export default function WorkingGroupsListPage() {
       const result = await apiClient<WorkingGroup[]>({
         method: 'GET',
         path: '/working-groups',
-        token: idToken,
+        token: sessionToken,
       });
 
       if (!result.ok) {

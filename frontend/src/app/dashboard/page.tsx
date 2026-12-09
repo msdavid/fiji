@@ -97,7 +97,7 @@ export default function DashboardPage() {
         const profileResult = await apiClient<UserProfile>({ 
           method: 'GET',
           path: '/users/me',
-          token: idToken,
+          token: sessionToken,
         });
         if (!profileResult.ok) {
           console.error('Failed to load user profile:', profileResult.error);
@@ -112,8 +112,8 @@ export default function DashboardPage() {
     // 2. Fetch Event Assignments
     const eventAssignmentsResult = await apiClient<Assignment[]>({
       method: 'GET',
-      path: '/assignments?user_id=me&assignableType=event', 
-      token: idToken,
+      path: '/assignments?user_id=me&assignableType=event',
+      token: sessionToken,
     });
     if (!eventAssignmentsResult.ok) {
       console.error('Failed to load event assignments:', eventAssignmentsResult.error);
@@ -138,8 +138,8 @@ export default function DashboardPage() {
     // 3. Fetch Working Group Assignments
     const wgAssignmentsResult = await apiClient<Assignment[]>({
       method: 'GET',
-      path: '/assignments?user_id=me&assignableType=workingGroup', 
-      token: idToken,
+      path: '/assignments?user_id=me&assignableType=workingGroup',
+      token: sessionToken,
     });
     if (!wgAssignmentsResult.ok) {
       console.error('Failed to load working group assignments:', wgAssignmentsResult.error);
@@ -187,7 +187,7 @@ export default function DashboardPage() {
         const reportResult = await apiClient<VolunteerActivityReport>({
             method: 'GET',
             path: '/api/reports/volunteer-activity',
-            token: idToken,
+            token: sessionToken,
         });
 
         if (!reportResult.ok) {

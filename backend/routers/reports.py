@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from google.cloud import firestore
 from google.cloud.firestore_v1.field_path import FieldPath 
 from pydantic import BaseModel, Field
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Literal
 import datetime
 from collections import defaultdict
 import asyncio 
@@ -117,7 +117,7 @@ async def get_admin_summary_stats(
 )
 async def get_volunteer_activity_report(
     db: firestore.AsyncClient = Depends(get_db),
-    period: Optional[str] = Query("all_time", enum=["last_30_days", "last_90_days", "year_to_date", "all_time", "custom"]),
+    period: Optional[Literal["last_30_days", "last_90_days", "year_to_date", "all_time", "custom"]] = Query("all_time"),
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None)
 ):
@@ -189,7 +189,7 @@ async def get_volunteer_activity_report(
 )
 async def get_event_performance_report(
     db: firestore.AsyncClient = Depends(get_db),
-    date_range: Optional[str] = Query("all", enum=["all", "upcoming", "past", "last_30_days", "next_30_days", "custom"]),
+    date_range: Optional[Literal["all", "upcoming", "past", "last_30_days", "next_30_days", "custom"]] = Query("all"),
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None)
 ):
@@ -247,7 +247,7 @@ async def get_event_performance_report(
 )
 async def get_donation_insights_report(
     db: firestore.AsyncClient = Depends(get_db),
-    period: Optional[str] = Query("all_time", enum=["last_30_days", "last_90_days", "year_to_date", "all_time", "custom"]),
+    period: Optional[Literal["last_30_days", "last_90_days", "year_to_date", "all_time", "custom"]] = Query("all_time"),
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None)
 ):

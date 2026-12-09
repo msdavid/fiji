@@ -71,7 +71,7 @@ function debounce<F extends (...args: any[]) => any>(func: F, waitFor: number) {
 
 export default function CreateEventPage() {
   const router = useRouter();
-  const { user, loading, userProfile, idToken, hasPrivilege } = useAuth(); 
+  const { user, loading, userProfile, idToken, sessionToken, hasPrivilege } = useAuth(); 
   const [formData, setFormData] = useState<EventFormData>(initialFormData);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -107,7 +107,7 @@ export default function CreateEventPage() {
       try {
         const result = await apiClient<WorkingGroup[]>({
           path: '/working-groups?fields=id,groupName',
-          token: idToken,
+          token: sessionToken,
           method: 'GET',
         });
         if (result.ok && result.data) {
@@ -229,7 +229,7 @@ export default function CreateEventPage() {
     try {
       const result = await apiClient<UserSearchResult[]>({
         path: `/users/search?q=${encodeURIComponent(query)}`,
-        token: idToken,
+        token: sessionToken,
         method: 'GET',
       });
       if (result.ok && result.data) {
@@ -318,7 +318,7 @@ export default function CreateEventPage() {
     try {
       const result = await apiClient({
         path: '/events',
-        token: idToken,
+        token: sessionToken,
         method: 'POST',
         data: payload, 
       });

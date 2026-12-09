@@ -26,7 +26,7 @@ interface UserAdminCreateResponse extends UserAdminCreatePayload {
 
 export default function AdminCreateNewUserPage() {
   const router = useRouter();
-  const { user: adminAuthUser, idToken, loading: authLoading, userProfile: adminUserProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
+  const { user: adminAuthUser, idToken, sessionToken, loading: authLoading, userProfile: adminUserProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
 
   const [formData, setFormData] = useState<Omit<UserAdminCreatePayload, 'password'>>({
     email: '', firstName: '', lastName: '', status: 'pending_verification', assignedRoleIds: [],
@@ -46,7 +46,7 @@ export default function AdminCreateNewUserPage() {
     if (!adminAuthUser || !idToken || !effectiveCanCreate) return;
     
     const result: ApiResponse<Role[]> = await apiClient<Role[]>({
-        path: '/roles', token: idToken, method: 'GET',
+        path: '/roles', token: sessionToken, method: 'GET',
     });
 
     if (result.ok && result.data) {
@@ -97,7 +97,7 @@ export default function AdminCreateNewUserPage() {
     };
 
     const result: ApiResponse<UserAdminCreateResponse> = await apiClient<UserAdminCreateResponse>({ 
-      path: '/users/admin-create', token: idToken, method: 'POST', data: payload,
+      path: '/users/admin-create', token: sessionToken, method: 'POST', data: payload,
     });
     
     setIsSubmitting(false);

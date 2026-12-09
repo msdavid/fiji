@@ -33,7 +33,7 @@ const RoleManagementModal: React.FC<RoleManagementModalProps> = ({
   onClose,
   onRolesUpdated,
 }) => {
-  const { idToken, userProfile, logout } = useAuth(); // Added logout
+  const { idToken, sessionToken, userProfile, logout } = useAuth(); // Added logout
 
   const [availableRoles, setAvailableRoles] = useState<Role[]>([]);
   const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
@@ -47,7 +47,7 @@ const RoleManagementModal: React.FC<RoleManagementModalProps> = ({
       const fetchRoles = async () => {
         setIsLoading(true);
         setError(null);
-        const result: ApiResponse<Role[]> = await apiClient<Role[]>({ path: '/roles', token: idToken });
+        const result: ApiResponse<Role[]> = await apiClient<Role[]>({ path: '/roles', token: sessionToken });
 
         if (result.ok && result.data) {
           setAvailableRoles(result.data.filter(role => !role.isSystemRole || role.roleName === 'sysadmin'));
@@ -94,7 +94,7 @@ const RoleManagementModal: React.FC<RoleManagementModalProps> = ({
     const result: ApiResponse<any> = await apiClient({ // Assuming any response or no content
       method: 'PUT',
       path: `/users/${user.uid}/roles`, 
-      token: idToken,
+      token: sessionToken,
       data: { assignedRoleIds: selectedRoleIds },
     });
 

@@ -256,7 +256,7 @@ function RecurringIndicator({ recurrenceRule, startTime, endTime }: RecurringInd
 
 
 export default function EventsPage() {
-  const { user, idToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth();
+  const { user, idToken, sessionToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth();
   const [events, setEvents] = useState<EventWithSignupStatus[]>([]); 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -285,7 +285,7 @@ export default function EventsPage() {
     try {
       const response: ApiResponse<WorkingGroup[]> = await apiClient({
         path: '/working-groups?fields=id,groupName', 
-        token: idToken,
+        token: sessionToken,
         method: 'GET',
       });
       if (response.ok && response.data) {
@@ -333,7 +333,7 @@ export default function EventsPage() {
     try {
       const response: ApiResponse<EventWithSignupStatus[]> = await apiClient({
         path: `/events?${params.toString()}`,
-        token: idToken,
+        token: sessionToken,
         method: 'GET',
       });
 
@@ -403,7 +403,7 @@ export default function EventsPage() {
     try {
       const response = await apiClient({ 
         path: `/events/${eventInstance.id}/signup`, 
-        token: idToken, 
+        token: sessionToken, 
         method: 'POST',
         data: { 
             event_instance_start_date_time: ensureDateString(eventInstance.dateTime),
@@ -426,7 +426,7 @@ export default function EventsPage() {
     try {
       const response = await apiClient({ 
         path: `/events/${eventInstance.id}/signup`, 
-        token: idToken, 
+        token: sessionToken, 
         method: 'DELETE',
         data: { 
             event_instance_start_date_time: ensureDateString(eventInstance.dateTime)

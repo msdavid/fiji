@@ -14,10 +14,23 @@ RUN npm ci
 # Copy the rest of the application source code
 COPY . .
 
+# NEXT_PUBLIC_* vars are inlined into the client bundle at build time.
+ARG NEXT_PUBLIC_FIREBASE_API_KEY
+ARG NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+ARG NEXT_PUBLIC_FIREBASE_PROJECT_ID
+ARG NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+ARG NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+ARG NEXT_PUBLIC_FIREBASE_APP_ID
+ARG NEXT_PUBLIC_BACKEND_URL
+ENV NEXT_PUBLIC_FIREBASE_API_KEY=${NEXT_PUBLIC_FIREBASE_API_KEY}
+ENV NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}
+ENV NEXT_PUBLIC_FIREBASE_PROJECT_ID=${NEXT_PUBLIC_FIREBASE_PROJECT_ID}
+ENV NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET}
+ENV NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID}
+ENV NEXT_PUBLIC_FIREBASE_APP_ID=${NEXT_PUBLIC_FIREBASE_APP_ID}
+ENV NEXT_PUBLIC_BACKEND_URL=${NEXT_PUBLIC_BACKEND_URL}
+
 # Build the Next.js application
-# The NEXT_PUBLIC_BACKEND_URL should be available at build time if needed for static generation,
-# or at runtime if used in client-side components or server components fetching data dynamically.
-# For Cloud Run, runtime environment variables are preferred for flexibility.
 RUN npm run build
 
 # Stage 2: Production image
@@ -45,9 +58,7 @@ COPY --from=builder /app/frontend/package.json ./package.json
 COPY --from=builder /app/frontend/next.config.ts ./next.config.ts
 
 
-# Expose port 3000 (default for Next.js)
-EXPOSE 3000
+# Cloud Run injects $PORT (defaults to 8080) and expects the container to listen on it.
+EXPOSE 8080
 
-# Command to run the Next.js application
-# This uses the `start` script from package.json, which is typically `next start`
-CMD ["npm", "start"]
+CMD ["sh", "-c", "npm start -- -p ${PORT:-8080}"]

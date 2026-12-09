@@ -40,7 +40,7 @@ interface Donation {
 }
 
 const DonationsPage = () => {
-  const { user, idToken, loading: authLoading, hasPrivilege, userProfile, logout } = useAuth();
+  const { user, idToken, sessionToken, loading: authLoading, hasPrivilege, userProfile, logout } = useAuth();
   const [donations, setDonations] = useState<Donation[]>([]);
   const [filteredDonations, setFilteredDonations] = useState<Donation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -72,7 +72,7 @@ const DonationsPage = () => {
 
     const result: ApiResponse<Donation[]> = await apiClient<Donation[]>({
       path: '/donations',
-      token: idToken,
+      token: sessionToken,
       method: 'GET',
     });
 

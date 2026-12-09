@@ -43,7 +43,7 @@ const initialFormData: NewDonationFormData = {
 };
 
 const NewDonationPage = () => {
-  const { user, idToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
+  const { user, idToken, sessionToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
   const router = useRouter();
 
   const [formData, setFormData] = useState<NewDonationFormData>(initialFormData);
@@ -97,7 +97,7 @@ const NewDonationPage = () => {
     try {
       const result = await apiClient<UserSearchResult[]>({
         path: `/users/search?q=${encodeURIComponent(query)}`,
-        token: idToken,
+        token: sessionToken,
         method: 'GET',
       });
 
@@ -144,7 +144,7 @@ const NewDonationPage = () => {
     try {
       const result = await apiClient<any>({
         path: `/users/${user.id}`,
-        token: idToken,
+        token: sessionToken,
         method: 'GET',
       });
 
@@ -243,7 +243,7 @@ const NewDonationPage = () => {
     
     const result: ApiResponse<any> = await apiClient({ // Assuming any response for POST
       path: '/donations',
-      token: idToken,
+      token: sessionToken,
       method: 'POST',
       data: payload,
     });

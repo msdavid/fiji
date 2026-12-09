@@ -1,41 +1,40 @@
 import os
+import requests
 from typing import Optional, List, Dict
 
-from mailjet_rest import Client
 from dotenv import load_dotenv
 
 # Load environment variables from .env file
 load_dotenv()
 
 # Configuration
-MAILJET_API_KEY = os.getenv("MAILJET_API_KEY") # Corrected
-MAILJET_API_SECRET = os.getenv("MAILJET_API_SECRET") # Corrected
+MAILGUN_API_KEY = os.getenv("MAILGUN_API_KEY")
+MAILGUN_DOMAIN = os.getenv("MAILGUN_DOMAIN")
+MAILGUN_API_BASE_URL = os.getenv("MAILGUN_API_BASE_URL", "https://api.mailgun.net/v3")
 EMAIL_SENDER_ADDRESS = os.getenv("EMAIL_SENDER")
-EMAIL_SENDER_NAME = os.getenv("EMAIL_SENDER_NAME", "Fiji Platform") 
+EMAIL_SENDER_NAME = os.getenv("EMAIL_SENDER_NAME", "Fiji Platform")
 
 class EmailService:
     """
-    Service for sending emails using Mailjet.
+    Service for sending emails using Mailgun.
     """
     def __init__(self):
-        if not all([MAILJET_API_KEY, MAILJET_API_SECRET, EMAIL_SENDER_ADDRESS]):
+        if not all([MAILGUN_API_KEY, MAILGUN_DOMAIN, EMAIL_SENDER_ADDRESS]):
             # Construct a more informative error message
             missing_vars = []
-            if not MAILJET_API_KEY:
-                missing_vars.append("MAILJET_API_KEY")
-            if not MAILJET_API_SECRET:
-                missing_vars.append("MAILJET_API_SECRET")
+            if not MAILGUN_API_KEY:
+                missing_vars.append("MAILGUN_API_KEY")
+            if not MAILGUN_DOMAIN:
+                missing_vars.append("MAILGUN_DOMAIN")
             if not EMAIL_SENDER_ADDRESS:
                 missing_vars.append("EMAIL_SENDER")
-            
+
             error_message = (
-                "Mailjet EmailService initialization failed. "
+                "Mailgun EmailService initialization failed. "
                 f"Missing required environment variables: {', '.join(missing_vars)}. "
-                "Please ensure MAILJET_API_KEY, MAILJET_API_SECRET, and EMAIL_SENDER are set."
+                "Please ensure MAILGUN_API_KEY, MAILGUN_DOMAIN, and EMAIL_SENDER are set."
             )
             raise ValueError(error_message)
-            
-        self.client = Client(auth=(MAILJET_API_KEY, MAILJET_API_SECRET), version='v3.1')
 
     async def send_email(
         self,
@@ -50,52 +49,59 @@ class EmailService:
         bcc_emails: Optional[List[Dict[str, Optional[str]]]] = None 
     ) -> bool:
         """
-        Sends an email using Mailjet.
+        Sends an email using Mailgun.
         """
         if not to_email:
             print("Error: Recipient email (to_email) cannot be empty.")
             return False
 
-        message_data = {
-            'From': {
-                'Email': EMAIL_SENDER_ADDRESS,
-                'Name': EMAIL_SENDER_NAME
-            },
-            'To': [
-                {
-                    'Email': to_email,
-                    'Name': to_name if to_name else ""
-                }
-            ],
-            'Subject': subject,
-            'HTMLPart': html_content
+        to_field = f"{to_name} <{to_email}>" if to_name else to_email
+
+        form_data = {
+            'from': f"{EMAIL_SENDER_NAME} <{EMAIL_SENDER_ADDRESS}>",
+            'to': to_field,
+            'subject': subject,
+            'html': html_content,
         }
 
         if text_content:
-            message_data['TextPart'] = text_content
-        
+            form_data['text'] = text_content
+
         if custom_id:
-            message_data['CustomID'] = custom_id
+            form_data['v:custom_id'] = custom_id
 
-        if attachments:
-            message_data['Attachments'] = attachments
-        
         if cc_emails:
-            message_data['Cc'] = cc_emails
-            
-        if bcc_emails:
-            message_data['Bcc'] = bcc_emails
+            form_data['cc'] = ", ".join(
+                f"{e.get('Name')} <{e.get('Email')}>" if e.get('Name') else e.get('Email')
+                for e in cc_emails
+            )
 
-        data = {'Messages': [message_data]}
+        if bcc_emails:
+            form_data['bcc'] = ", ".join(
+                f"{e.get('Name')} <{e.get('Email')}>" if e.get('Name') else e.get('Email')
+                for e in bcc_emails
+            )
+
+        files = None
+        if attachments:
+            files = [
+                ('attachment', (att.get('Filename'), att.get('Content', b'')))
+                for att in attachments
+            ]
 
         try:
-            result = self.client.send.create(data=data)
-            if result.status_code == 200:
-                print(f"Email sent successfully to {to_email}. Subject: {subject}. MessageID: {result.json().get('Messages', [{}])[0].get('To', [{}])[0].get('MessageID', 'N/A')}")
+            response = requests.post(
+                f"{MAILGUN_API_BASE_URL}/{MAILGUN_DOMAIN}/messages",
+                auth=("api", MAILGUN_API_KEY),
+                data=form_data,
+                files=files,
+            )
+            if response.status_code == 200:
+                print(f"Email sent successfully to {to_email}. Subject: {subject}. MessageID: {response.json().get('id', 'N/A')}")
                 return True
             else:
-                print(f"Failed to send email. Status Code: {result.status_code}")
-                print(f"Response: {result.json()}")
+                print(f"Failed to send email. Status Code: {response.status_code}")
+                print(f"Response: {response.text}")
                 return False
         except Exception as e:
             print(f"An error occurred while sending email: {str(e)}")

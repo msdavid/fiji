@@ -21,7 +21,7 @@ interface Invitation {
 
 export default function AdminInvitationsPage() {
   const router = useRouter();
-  const { user: adminAuthUser, idToken, loading: authLoading, userProfile: adminUserProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
+  const { user: adminAuthUser, idToken, sessionToken, loading: authLoading, userProfile: adminUserProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
   
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -50,7 +50,7 @@ export default function AdminInvitationsPage() {
 
     const result: ApiResponse<Invitation[]> = await apiClient<Invitation[]>({
       path: pathWithParams, 
-      token: idToken,
+      token: sessionToken,
       method: 'GET',
     });
 
@@ -87,7 +87,7 @@ export default function AdminInvitationsPage() {
 
     const result: ApiResponse<any> = await apiClient({ // Expect any or no content for DELETE
         path: `/admin/invitations/${invitationId}`, 
-        token: idToken,
+        token: sessionToken,
         method: 'DELETE',
     });
 

@@ -20,7 +20,7 @@ interface InvitationCreateResponse {
 
 export default function CreateInvitationPage() {
   const router = useRouter();
-  const { user: adminAuthUser, idToken, loading: authLoading, userProfile: adminUserProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
+  const { user: adminAuthUser, idToken, sessionToken, loading: authLoading, userProfile: adminUserProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
 
   const [email, setEmail] = useState('');
   
@@ -61,7 +61,7 @@ export default function CreateInvitationPage() {
 
     const result: ApiResponse<InvitationCreateResponse> = await apiClient<InvitationCreateResponse>({ 
       path: '/admin/invitations/', 
-      token: idToken,
+      token: sessionToken,
       method: 'POST',
       data: payload,
     });

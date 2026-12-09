@@ -32,7 +32,7 @@ export default function EditDonationPage() {
   const router = useRouter();
   const donationId = params.donationId as string;
 
-  const { user, idToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
+  const { user, idToken, sessionToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
 
   const [formData, setFormData] = useState<DonationFormData>({
     donorName: '',
@@ -66,7 +66,7 @@ export default function EditDonationPage() {
     
     const result = await apiClient<Donation>({
       path: `/donations/${donationId}`,
-      token: idToken,
+      token: sessionToken,
       method: 'GET',
     });
 
@@ -181,7 +181,7 @@ export default function EditDonationPage() {
       
     const result: ApiResponse<any> = await apiClient({
       path: `/donations/${donationId}`,
-      token: idToken,
+      token: sessionToken,
       method: 'PUT',
       data: payload,
     });
@@ -219,7 +219,7 @@ export default function EditDonationPage() {
 
     const result: ApiResponse<any> = await apiClient({
         path: `/donations/${donationId}`,
-        token: idToken,
+        token: sessionToken,
         method: 'DELETE',
     });
 

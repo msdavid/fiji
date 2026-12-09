@@ -60,7 +60,7 @@ const DonationDetailPage = () => {
   const router = useRouter();
   const donationId = params.donationId as string;
 
-  const { user, idToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
+  const { user, idToken, sessionToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
   const [donation, setDonation] = useState<Donation | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +86,7 @@ const DonationDetailPage = () => {
 
     const result: ApiResponse<Donation> = await apiClient<Donation>({
       path: `/donations/${donationId}`,
-      token: idToken,
+      token: sessionToken,
       method: 'GET',
     });
 

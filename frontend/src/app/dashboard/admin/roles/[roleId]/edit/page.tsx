@@ -35,7 +35,7 @@ export default function EditRolePage() {
   const params = useParams();
   const roleId = params.roleId as string;
 
-  const { user, idToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
+  const { user, idToken, sessionToken, loading: authLoading, userProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
   
   const [roleName, setRoleName] = useState('');
   const [description, setDescription] = useState('');
@@ -64,7 +64,7 @@ export default function EditRolePage() {
     setIsLoading(true); setPageError(null);
     
     const result: ApiResponse<RoleData> = await apiClient<RoleData>({
-      path: `/roles/${roleId}`, token: idToken, method: 'GET',
+      path: `/roles/${roleId}`, token: sessionToken, method: 'GET',
     });
 
     setIsLoading(false);
@@ -122,7 +122,7 @@ export default function EditRolePage() {
     if (!idToken) { setSubmitError("Authentication token not available."); setIsSubmitting(false); return; }
       
     const result: ApiResponse<any> = await apiClient({ // Expect any or no content for PUT
-      path: `/roles/${roleId}`, token: idToken, method: 'PUT', data: payload,
+      path: `/roles/${roleId}`, token: sessionToken, method: 'PUT', data: payload,
     });
     
     setIsSubmitting(false);
@@ -147,7 +147,7 @@ export default function EditRolePage() {
     setIsDeleting(true); setDeleteError(null);
     
     const result: ApiResponse<any> = await apiClient({ // Expect any or no content for DELETE
-        path: `/roles/${roleId}`, token: idToken, method: 'DELETE',
+        path: `/roles/${roleId}`, token: sessionToken, method: 'DELETE',
     });
 
     setIsDeleting(false);
