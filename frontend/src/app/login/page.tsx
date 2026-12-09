@@ -59,7 +59,7 @@ export default function LoginPage() {
     }
 
     try {
-      await sendPasswordResetEmail(auth, resetEmail);
+      await sendPasswordResetEmail(auth, resetEmail, { url: `${window.location.origin}/reset-password` });
       setResetMessage('Password reset email sent. Please check your inbox (and spam folder).');
       setShowResetForm(false); // Optionally hide form after success
       setResetEmail(''); // Clear the input

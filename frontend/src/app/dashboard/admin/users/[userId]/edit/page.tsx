@@ -5,11 +5,16 @@ import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import apiClient, { ApiResponse } from '@/lib/apiClient'; // Import ApiResponse
+import SkillsEditor from '@/components/profile/SkillsEditor';
+import StringListEditor from '@/components/profile/StringListEditor';
+import TrainingsEditor from '@/components/profile/TrainingsEditor';
+import { Skill } from '@/lib/skills';
+import { Training } from '@/lib/trainings';
 
 interface UserDetails {
-  id: string; email: string; firstName?: string; lastName?: string; phone?: string; 
+  id: string; email: string; firstName?: string; lastName?: string; phone?: string;
   profilePictureUrl?: string; status: 'active' | 'disabled' | 'pending_verification';
-  assignedRoleIds: string[]; skills?: string[]; qualifications?: string[];
+  assignedRoleIds: string[]; skills?: Skill[]; qualifications?: string[]; trainings?: Training[];
   preferences?: string; emergencyContactDetails?: string; notes?: string;
   createdAt: string; updatedAt?: string;
 }
@@ -17,7 +22,7 @@ interface Role { id: string; roleName: string; description?: string; }
 interface UserUpdatePayload {
   firstName?: string; lastName?: string; phone?: string; profilePictureUrl?: string;
   status?: 'active' | 'disabled' | 'pending_verification'; assignedRoleIds?: string[];
-  skills?: string[]; qualifications?: string[]; preferences?: string;
+  skills?: Skill[]; qualifications?: string[]; trainings?: Training[]; preferences?: string;
   emergencyContactDetails?: string; notes?: string;
 }
 
@@ -29,9 +34,9 @@ export default function EditUserPage() {
   const params = useParams();
   const userId = params.userId as string;
 
-  const { user: adminUser, idToken, loading: authLoading, userProfile: adminUserProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
+  const { user: adminUser, idToken, sessionToken, loading: authLoading, userProfile: adminUserProfile, fetchUserProfile, hasPrivilege, logout } = useAuth(); // Added logout
   
-  const [formData, setFormData] = useState<UserUpdatePayload>({ assignedRoleIds: [], skills: [], qualifications: [] });
+  const [formData, setFormData] = useState<UserUpdatePayload>({ assignedRoleIds: [], skills: [], qualifications: [], trainings: [] });
   const [originalUser, setOriginalUser] = useState<UserDetails | null>(null);
   const [allRoles, setAllRoles] = useState<Role[]>([]);
   
@@ -52,7 +57,7 @@ export default function EditUserPage() {
     }
     setPageError(null);
     const result: ApiResponse<UserDetails> = await apiClient<UserDetails>({
-      path: `/users/${userId}`, token: idToken, method: 'GET',
+      path: `/users/${userId}`, token: sessionToken, method: 'GET',
     });
     if (result.ok && result.data) {
       setOriginalUser(result.data);
@@ -61,6 +66,7 @@ export default function EditUserPage() {
         phone: result.data.phone || '', profilePictureUrl: result.data.profilePictureUrl || '',
         status: result.data.status, assignedRoleIds: result.data.assignedRoleIds || [],
         skills: result.data.skills || [], qualifications: result.data.qualifications || [],
+        trainings: result.data.trainings || [],
         preferences: result.data.preferences || '',
         emergencyContactDetails: result.data.emergencyContactDetails || '',
         notes: result.data.notes || '',
@@ -77,7 +83,7 @@ export default function EditUserPage() {
   const fetchAllRoles = useCallback(async (): Promise<boolean> => {
     if (!adminUser || !idToken) return false;
     const result: ApiResponse<Role[]> = await apiClient<Role[]>({
-        path: '/roles', token: idToken, method: 'GET',
+        path: '/roles', token: sessionToken, method: 'GET',
     });
     if (result.ok && result.data) {
         setAllRoles(result.data); return true;
@@ -112,10 +118,6 @@ export default function EditUserPage() {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
   };
-  const handleMultiTextChange = (name: 'skills' | 'qualifications', value: string) => {
-    const arr = value.split(',').map(s => s.trim()).filter(s => s);
-    setFormData(prev => ({ ...prev, [name]: arr }));
-  };
   const handleRoleChange = (roleId: string, checked: boolean) => {
     setFormData(prev => {
         const currentAssignedRoleIds = prev.assignedRoleIds ? [...prev.assignedRoleIds] : [];
@@ -145,12 +147,11 @@ export default function EditUserPage() {
     const sortedFormDataRoles = [...(formData.assignedRoleIds || [])].sort();
     const sortedOriginalRoles = [...(originalUser.assignedRoleIds || [])].sort();
     if (JSON.stringify(sortedFormDataRoles) !== JSON.stringify(sortedOriginalRoles)) payload.assignedRoleIds = formData.assignedRoleIds;
-    const sortedFormDataSkills = [...(formData.skills || [])].sort();
-    const sortedOriginalSkills = [...(originalUser.skills || [])].sort();
-    if (JSON.stringify(sortedFormDataSkills) !== JSON.stringify(sortedOriginalSkills)) payload.skills = formData.skills;
+    if (JSON.stringify(formData.skills || []) !== JSON.stringify(originalUser.skills || [])) payload.skills = formData.skills;
     const sortedFormDataQuals = [...(formData.qualifications || [])].sort();
     const sortedOriginalQuals = [...(originalUser.qualifications || [])].sort();
     if (JSON.stringify(sortedFormDataQuals) !== JSON.stringify(sortedOriginalQuals)) payload.qualifications = formData.qualifications;
+    if (JSON.stringify(formData.trainings || []) !== JSON.stringify(originalUser.trainings || [])) payload.trainings = formData.trainings;
     if (formData.preferences !== (originalUser.preferences || '')) payload.preferences = formData.preferences;
     if (formData.emergencyContactDetails !== (originalUser.emergencyContactDetails || '')) payload.emergencyContactDetails = formData.emergencyContactDetails;
     if (formData.notes !== (originalUser.notes || '')) payload.notes = formData.notes;
@@ -158,7 +159,7 @@ export default function EditUserPage() {
     if (Object.keys(payload).length === 0) { setSubmitError("No changes detected to submit."); setIsSubmitting(false); return; }
     
     const result: ApiResponse<any> = await apiClient({ // Expect any or no content for PUT
-      path: `/users/${userId}`, token: idToken, method: 'PUT', data: payload,
+      path: `/users/${userId}`, token: sessionToken, method: 'PUT', data: payload,
     });
     
     setIsSubmitting(false);
@@ -177,7 +178,7 @@ export default function EditUserPage() {
     setIsDeleting(true); setDeleteError(null);
     
     const result: ApiResponse<any> = await apiClient({ // Expect any or no content for DELETE
-        path: `/users/${userId}`, token: idToken, method: 'DELETE',
+        path: `/users/${userId}`, token: sessionToken, method: 'DELETE',
     });
 
     setIsDeleting(false);
@@ -229,8 +230,9 @@ export default function EditUserPage() {
           <section className="border-b border-gray-200 dark:border-gray-700 pb-6 mb-6">
             <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-200 mb-4">Additional Information</h2>
             <div className="space-y-4">
-                <div><label htmlFor="skills" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Skills (comma-separated)</label><input type="text" name="skills" id="skills" value={formData.skills?.join(', ') || ''} onChange={(e) => handleMultiTextChange('skills', e.target.value)} className={baseInputStyles} /></div>
-                <div><label htmlFor="qualifications" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Qualifications (comma-separated)</label><input type="text" name="qualifications" id="qualifications" value={formData.qualifications?.join(', ') || ''} onChange={(e) => handleMultiTextChange('qualifications', e.target.value)} className={baseInputStyles} /></div>
+                <div><label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Skills</label><SkillsEditor skills={formData.skills || []} onChange={(skills) => setFormData(prev => ({ ...prev, skills }))} /></div>
+                <div><label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Qualifications</label><StringListEditor items={formData.qualifications || []} onChange={(qualifications) => setFormData(prev => ({ ...prev, qualifications }))} addLabel="Add Qualification" placeholder="e.g., First Aid Certified" /></div>
+                <div><label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Trainings</label><TrainingsEditor trainings={formData.trainings || []} onChange={(trainings) => setFormData(prev => ({ ...prev, trainings }))} /></div>
                  <div><label htmlFor="preferences" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Preferences</label><textarea name="preferences" id="preferences" rows={3} value={formData.preferences || ''} onChange={handleChange} className={baseInputStyles} /></div>
                  <div><label htmlFor="emergencyContactDetails" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Emergency Contact Details</label><textarea name="emergencyContactDetails" id="emergencyContactDetails" rows={3} value={formData.emergencyContactDetails || ''} onChange={handleChange} className={baseInputStyles} /></div>
                 <div><label htmlFor="notes" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Administrative Notes</label><textarea name="notes" id="notes" rows={4} value={formData.notes || ''} onChange={handleChange} className={baseInputStyles} /></div>

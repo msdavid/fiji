@@ -65,7 +65,7 @@
       ]
     },
     {
-      "collectionGroup": "assignments", 
+      "collectionGroup": "assignments",
       "queryScope": "COLLECTION",
       "fields": [
         {
@@ -75,6 +75,24 @@
         {
           "fieldPath": "createdAt",
           "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "trustedDevices",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "user_id",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "is_active",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "last_used_at",
+          "order": "DESCENDING"
         }
       ]
     }

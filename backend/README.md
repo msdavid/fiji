@@ -49,20 +49,16 @@ This directory contains the Python FastAPI backend for Project Fiji.
     *   Ensure `backend/.env` exists (copy from `backend/.env.example` if needed).
     *   Edit `backend/.env` and provide your `GOOGLE_CLOUD_PROJECT` ID.
 
-7.  **Run the FastAPI application from the project root (`path/to/fiji`):**
-    *   First, navigate to your project's root directory (the parent of `backend/`):
+7.  **Run the FastAPI application from the `backend/` directory:**
+    *   `main.py` uses relative imports (e.g., `from dependencies.auth import ...`), not `backend.main`. Run Uvicorn from inside `backend/`, not from the project root:
         ```bash
-        cd path/to/fiji 
+        # In backend/ directory
+        uv run uvicorn main:app --reload --port 8000
         ```
-    *   Then, run Uvicorn using `uv run`, specifying the manifest path for the backend project. This ensures Python can find the `backend` package for absolute imports (e.g., `from backend.main import app`).
+    *   Alternatively, if `backend/.venv` is active:
         ```bash
-        uv run --manifest-path backend/pyproject.toml uvicorn backend.main:app --reload --port 8000
-        ```
-    *   Alternatively, if the `backend/.venv` is active and you are in the project root (`path/to/fiji`), you can often run Uvicorn directly using the Python from the venv:
-        ```bash
-        # Ensure backend/.venv is active
-        # cd path/to/fiji
-        python -m uvicorn backend.main:app --reload --port 8000
+        # In backend/ directory, with .venv active
+        python -m uvicorn main:app --reload --port 8000
         ```
 
     The API will be available at `http://127.0.0.1:8000`.

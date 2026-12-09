@@ -7,6 +7,13 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link'; 
 import { format, parseISO, isValid } from 'date-fns';
 import TwoFactorSettings from '@/components/profile/TwoFactorSettings';
+import SkillsEditor from '@/components/profile/SkillsEditor';
+import SkillsDisplay from '@/components/profile/SkillsDisplay';
+import StringListEditor from '@/components/profile/StringListEditor';
+import TrainingsEditor from '@/components/profile/TrainingsEditor';
+import TrainingsDisplay from '@/components/profile/TrainingsDisplay';
+import { Skill, normalizeSkills } from '@/lib/skills';
+import { Training, normalizeTrainings } from '@/lib/trainings';
 
 // --- Availability Interfaces ---
 type Weekday = "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday" | "Sunday";
@@ -48,10 +55,11 @@ interface UserDataFromBackend {
   firstName: string;
   lastName: string;
   phone?: string | null;
-  emergencyContactDetails?: string | null; 
-  skills?: string | string[]; 
-  qualifications?: string | string[]; 
-  preferences?: string | null; 
+  emergencyContactDetails?: string | null;
+  skills?: Skill[];
+  qualifications?: string | string[];
+  trainings?: Training[];
+  preferences?: string | null;
   profilePictureUrl?: string | null; 
   availability?: UserAvailability; 
   assignedRoleIds?: string[];
@@ -66,10 +74,11 @@ interface EditableUserProfile {
   lastName:string;
   email: string; 
   phone?: string;
-  emergencyContactDetails?: string; 
-  skills?: string; 
-  qualifications?: string; 
-  preferences?: string; 
+  emergencyContactDetails?: string;
+  skills?: Skill[];
+  qualifications?: string[];
+  trainings?: Training[];
+  preferences?: string;
   profilePictureUrl?: string | null; 
   availability: UserAvailability; 
 }
@@ -78,7 +87,7 @@ const baseInputStyles = "mt-1 block w-full px-3 py-2 border border-gray-300 dark
 const disabledInputStyles = "mt-1 block w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-gray-100 dark:bg-gray-700/50 sm:text-sm text-gray-700 dark:text-gray-400 cursor-not-allowed";
 
 const ProfilePage = () => {
-  const { user, loading: authLoading, idToken, logout, fetchUserProfile } = useAuth(); // Added logout and fetchUserProfile
+  const { user, loading: authLoading, idToken, sessionToken, logout, fetchUserProfile } = useAuth(); // Added logout and fetchUserProfile
   const router = useRouter();
 
   const [profile, setProfile] = useState<UserDataFromBackend | null>(null);
@@ -91,8 +100,8 @@ const ProfilePage = () => {
   const [uploadError, setUploadError] = useState<string | null>(null);
   
   const initialFormData: EditableUserProfile = {
-    firstName: '', lastName: '', email: '', phone: '', emergencyContactDetails: '', 
-    skills: '', qualifications: '', preferences: '', profilePictureUrl: '',
+    firstName: '', lastName: '', email: '', phone: '', emergencyContactDetails: '',
+    skills: [], qualifications: [], trainings: [], preferences: '', profilePictureUrl: '',
     availability: { general_rules: [], specific_slots: [] },
   };
   const [formData, setFormData] = useState<EditableUserProfile>(initialFormData);
@@ -101,15 +110,22 @@ const ProfilePage = () => {
       if (Array.isArray(fieldValue)) return fieldValue.join('\\n');
       return fieldValue || '';
   };
+
+  const toStringArray = (fieldValue: string | string[] | undefined): string[] => {
+      if (Array.isArray(fieldValue)) return fieldValue;
+      if (typeof fieldValue === 'string' && fieldValue) return fieldValue.split('\\n').map(s => s.trim()).filter(s => s);
+      return [];
+  };
   
   const initializeFormData = useCallback((profileData: UserDataFromBackend) => {
     setFormData({
       firstName: profileData.firstName || '', lastName: profileData.lastName || '',
       email: profileData.email || '', phone: profileData.phone || '',
-      emergencyContactDetails: profileData.emergencyContactDetails || '', 
-      skills: arrayFieldToString(profileData.skills),
-      qualifications: arrayFieldToString(profileData.qualifications),
-      preferences: profileData.preferences || '', 
+      emergencyContactDetails: profileData.emergencyContactDetails || '',
+      skills: normalizeSkills(profileData.skills),
+      qualifications: toStringArray(profileData.qualifications),
+      trainings: normalizeTrainings(profileData.trainings),
+      preferences: profileData.preferences || '',
       profilePictureUrl: profileData.profilePictureUrl || '',
       availability: { 
         general_rules: profileData.availability?.general_rules?.map(r => ({...r, id: r.id || Math.random().toString(36).substr(2, 9)})) || [],
@@ -129,7 +145,7 @@ const ProfilePage = () => {
     setIsLoading(true); setError(null);
 
     const profileResult: ApiResponse<UserDataFromBackend> = await apiClient<UserDataFromBackend>({
-      method: 'GET', path: `/users/me`, token: idToken,
+      method: 'GET', path: `/users/me`, token: sessionToken,
     });
 
     if (!profileResult.ok || !profileResult.data) {
@@ -146,7 +162,7 @@ const ProfilePage = () => {
     if (profileResult.data.id) { 
       setIsLoadingAssignments(true);
       const assignmentsResult: ApiResponse<UserWorkingGroupAssignment[]> = await apiClient<UserWorkingGroupAssignment[]>({
-        method: 'GET', path: `/assignments?user_id=me&assignable_type=workingGroup`, token: idToken,
+        method: 'GET', path: `/assignments?user_id=me&assignable_type=workingGroup`, token: sessionToken,
       });
       setIsLoadingAssignments(false);
 
@@ -286,19 +302,20 @@ const ProfilePage = () => {
             ...rest, date: rest.date, from_time: rest.from_time || undefined, to_time: rest.to_time || undefined,     
         })),
     };
-    const updatePayload: Omit<EditableUserProfile, 'availability' | 'preferences' | 'email'> & { 
-      skills?: string[], qualifications?: string[], preferences?: string, availability: UserAvailability 
+    const updatePayload: Omit<EditableUserProfile, 'availability' | 'preferences' | 'email'> & {
+      skills?: Skill[], qualifications?: string[], trainings?: Training[], preferences?: string, availability: UserAvailability
     } = {
       firstName: formData.firstName, lastName: formData.lastName, phone: formData.phone,
-      emergencyContactDetails: formData.emergencyContactDetails || undefined, 
+      emergencyContactDetails: formData.emergencyContactDetails || undefined,
       preferences: formData.preferences || undefined, availability: availabilityPayload,
       profilePictureUrl: formData.profilePictureUrl || undefined,
+      skills: formData.skills || [],
+      qualifications: (formData.qualifications || []).map(q => q.trim()).filter(q => q),
+      trainings: (formData.trainings || []).filter(t => t.name.trim() && t.completionDate),
     };
-    if (typeof formData.skills === 'string') updatePayload.skills = formData.skills.split('\\n').map(s => s.trim()).filter(s => s);
-    if (typeof formData.qualifications === 'string') updatePayload.qualifications = formData.qualifications.split('\\n').map(q => q.trim()).filter(q => q);
           
     const result: ApiResponse<UserDataFromBackend> = await apiClient<UserDataFromBackend>({
-      method: 'PUT', path: `/users/me`, token: idToken, data: updatePayload,
+      method: 'PUT', path: `/users/me`, token: sessionToken, data: updatePayload,
     });
 
     setIsLoading(false);
@@ -415,8 +432,29 @@ const ProfilePage = () => {
                 <ProfileDetailItem label="Email" value={currentProfileData.email} icon="email" />
               </div>
               <ProfileDetailItem label="Emergency Contact Details" value={currentProfileData.emergencyContactDetails || 'N/A'} icon="contact_emergency" isTextArea />
-              <ProfileDetailItem label="Skills" value={arrayFieldToString(currentProfileData.skills) || 'N/A'} icon="psychology" isTextArea />
+              {currentProfileData.skills && currentProfileData.skills.length > 0 ? (
+                <div className="flex items-start space-x-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg shadow-sm">
+                  <span className="material-icons text-indigo-600 dark:text-indigo-400 mt-1 text-lg">psychology</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Skills</p>
+                    <SkillsDisplay skills={currentProfileData.skills} />
+                  </div>
+                </div>
+              ) : (
+                <ProfileDetailItem label="Skills" value="N/A" icon="psychology" />
+              )}
               <ProfileDetailItem label="Qualifications" value={arrayFieldToString(currentProfileData.qualifications) || 'N/A'} icon="school" isTextArea />
+              {currentProfileData.trainings && currentProfileData.trainings.length > 0 ? (
+                <div className="flex items-start space-x-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg shadow-sm">
+                  <span className="material-icons text-indigo-600 dark:text-indigo-400 mt-1 text-lg">verified</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Trainings</p>
+                    <TrainingsDisplay trainings={currentProfileData.trainings} />
+                  </div>
+                </div>
+              ) : (
+                <ProfileDetailItem label="Trainings" value="N/A" icon="verified" />
+              )}
               <ProfileDetailItem label="Preferences" value={currentProfileData.preferences || 'N/A'} icon="tune" isTextArea />
               {currentProfileData.assignedRoleNames && currentProfileData.assignedRoleNames.length > 0 && (
                   <ProfileDetailItem label="Roles" value={currentProfileData.assignedRoleNames.join(', ')} icon="admin_panel_settings" />
@@ -522,8 +560,9 @@ const ProfilePage = () => {
                         <div><label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label><input type="email" name="email" id="email" value={formData.email} readOnly className={disabledInputStyles} /></div>
                         <div><label htmlFor="phone" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Phone</label><input type="tel" name="phone" id="phone" value={formData.phone || ''} onChange={handleInputChange} className={baseInputStyles} placeholder="+65 9123 4567" /></div>
                         <div><label htmlFor="emergencyContactDetails" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Emergency Contact Details</label><textarea name="emergencyContactDetails" id="emergencyContactDetails" value={formData.emergencyContactDetails || ''} onChange={handleInputChange} rows={3} className={baseInputStyles} placeholder="e.g., Name, Relation, Phone Number"/></div>
-                        <div><label htmlFor="skills" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Skills (one per line)</label><textarea name="skills" id="skills" value={formData.skills || ''} onChange={handleInputChange} rows={3} className={baseInputStyles} /></div>
-                        <div><label htmlFor="qualifications" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Qualifications (one per line)</label><textarea name="qualifications" id="qualifications" value={formData.qualifications || ''} onChange={handleInputChange} rows={3} className={baseInputStyles} /></div>
+                        <div><label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Skills</label><SkillsEditor skills={formData.skills || []} onChange={(skills) => setFormData(prev => ({ ...prev, skills }))} /></div>
+                        <div><label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Qualifications</label><StringListEditor items={formData.qualifications || []} onChange={(qualifications) => setFormData(prev => ({ ...prev, qualifications }))} addLabel="Add Qualification" placeholder="e.g., First Aid Certified" /></div>
+                        <div><label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Trainings</label><TrainingsEditor trainings={formData.trainings || []} onChange={(trainings) => setFormData(prev => ({ ...prev, trainings }))} /></div>
                         <div><label htmlFor="preferences" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Preferences</label><textarea name="preferences" id="preferences" value={formData.preferences || ''} onChange={handleInputChange} rows={3} className={baseInputStyles} placeholder="Enter any preferences as free text (e.g., communication, interests)"/></div>
                     </div>
                 </section>

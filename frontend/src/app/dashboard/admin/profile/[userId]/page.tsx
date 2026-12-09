@@ -5,7 +5,11 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import apiClient, { ApiResponse } from '@/lib/apiClient'; // Import ApiResponse
-import { format, parseISO } from 'date-fns'; 
+import { format, parseISO } from 'date-fns';
+import SkillsDisplay from '@/components/profile/SkillsDisplay';
+import TrainingsDisplay from '@/components/profile/TrainingsDisplay';
+import { Skill } from '@/lib/skills';
+import { Training } from '@/lib/trainings';
 
 type Weekday = "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday" | "Sunday";
 type SlotType = 'available' | 'unavailable';
@@ -17,17 +21,17 @@ interface UserAvailability { general_rules: GeneralAvailabilityRule[]; specific_
 interface UserProfileData {
   uid: string; id: string; email: string; firstName: string; lastName: string;
   phone?: string | null; emergencyContactDetails?: string | null;
-  skills?: string[] | null; qualifications?: string[] | null; preferences?: string | null; 
+  skills?: Skill[] | null; qualifications?: string[] | null; trainings?: Training[] | null; preferences?: string | null;
   profilePictureUrl?: string | null; availability?: UserAvailability; 
   assignedRoleIds: string[]; assignedRoleNames?: string[]; 
   status: string; createdAt: string; updatedAt: string; 
 }
 
 const useAdminAuthCheck = () => {
-  const { user, idToken, userProfile, loading: authLoading, error: authError, hasPrivilege, logout } = useAuth(); // Added logout
+  const { user, idToken, sessionToken, userProfile, loading: authLoading, error: authError, hasPrivilege, logout } = useAuth(); // Added logout
   const isAdmin = userProfile && (hasPrivilege ? hasPrivilege('users', 'view') : userProfile.assignedRoleIds?.includes('sysadmin'));
   const canAccessPage = user && idToken && isAdmin;
-  return { user, idToken, userProfile, canAccessPage, authLoading, authError, logout }; // Added logout
+  return { user, idToken, sessionToken, userProfile, canAccessPage, authLoading, authError, logout }; // Added logout
 };
 
 const ProfileField = ({ icon, label, value, isPreformatted = false, valueClassName }: { icon: string; label: string; value: React.ReactNode; isPreformatted?: boolean; valueClassName?: string; }) => {
@@ -51,7 +55,7 @@ const ProfileField = ({ icon, label, value, isPreformatted = false, valueClassNa
 };
 
 const AdminViewUserProfilePage = () => {
-  const { idToken, canAccessPage, authLoading, authError, logout } = useAdminAuthCheck(); // Added logout
+  const { idToken, sessionToken, canAccessPage, authLoading, authError, logout } = useAdminAuthCheck(); // Added logout
   const params = useParams();
   const router = useRouter();
   const userId = params.userId as string;
@@ -68,7 +72,7 @@ const AdminViewUserProfilePage = () => {
     setIsLoading(true); setError(null);
     
     const result: ApiResponse<UserProfileData> = await apiClient<UserProfileData>({
-      path: `/users/${userId}`, token: idToken, method: 'GET',
+      path: `/users/${userId}`, token: sessionToken, method: 'GET',
     });
 
     setIsLoading(false);
@@ -145,7 +149,7 @@ const AdminViewUserProfilePage = () => {
     );
   }
   
-  const { firstName, lastName, email, status, phone, emergencyContactDetails, skills, qualifications, preferences, availability, assignedRoleNames, assignedRoleIds, uid, createdAt, updatedAt, profilePictureUrl } = viewedUserProfile;
+  const { firstName, lastName, email, status, phone, emergencyContactDetails, skills, qualifications, trainings, preferences, availability, assignedRoleNames, assignedRoleIds, uid, createdAt, updatedAt, profilePictureUrl } = viewedUserProfile;
   const statusColors: { [key: string]: string } = { active: 'bg-green-100 text-green-800 dark:bg-green-700 dark:text-green-100', pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-700 dark:text-yellow-100', inactive: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100', suspended: 'bg-red-100 text-red-800 dark:bg-red-700 dark:text-red-100', };
   const statusDisplay = status?.replace(/_/g, ' ') || 'N/A';
 
@@ -169,9 +173,29 @@ const AdminViewUserProfilePage = () => {
           <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-200 mb-4">Contact Information</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8"><ProfileField icon="phone" label="Phone Number" value={phone} /></div>
           {emergencyContactDetails && (<div className="mb-8 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg"><h3 className="text-lg font-medium text-gray-800 dark:text-gray-200 mb-2 inline-flex items-center"><span className="material-icons mr-2 text-indigo-500 dark:text-indigo-400">contact_emergency</span>Emergency Contact Details</h3><pre className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap break-words">{emergencyContactDetails}</pre></div>)}
-          {(skills && skills.length > 0) || (qualifications && qualifications.length > 0) || preferences ? (
+          {(skills && skills.length > 0) || (qualifications && qualifications.length > 0) || (trainings && trainings.length > 0) || preferences ? (
             <><h2 className="text-xl font-semibold text-gray-800 dark:text-gray-200 mb-4 mt-8 pt-6 border-t border-gray-200 dark:border-gray-700">Professional Details</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6"><ProfileField icon="construction" label="Skills" value={skills} /><ProfileField icon="school" label="Qualifications" value={qualifications} /></div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+              {skills && skills.length > 0 ? (
+                <div className="flex items-start space-x-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg">
+                  <span className="material-icons text-indigo-600 dark:text-indigo-400 mt-1 text-lg">construction</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Skills</p>
+                    <SkillsDisplay skills={skills} />
+                  </div>
+                </div>
+              ) : null}
+              <ProfileField icon="school" label="Qualifications" value={qualifications} />
+              {trainings && trainings.length > 0 ? (
+                <div className="flex items-start space-x-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg">
+                  <span className="material-icons text-indigo-600 dark:text-indigo-400 mt-1 text-lg">verified</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Trainings</p>
+                    <TrainingsDisplay trainings={trainings} />
+                  </div>
+                </div>
+              ) : null}
+            </div>
             {preferences && (<div className="mb-8 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-lg"><h3 className="text-lg font-medium text-gray-800 dark:text-gray-200 mb-2 inline-flex items-center"><span className="material-icons mr-2 text-indigo-500 dark:text-indigo-400">tune</span>Preferences</h3><pre className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap break-words">{preferences}</pre></div>)}</>
           ) : null}
           {availability && (availability.general_rules?.length > 0 || availability.specific_slots?.length > 0) && (

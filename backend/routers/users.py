@@ -32,6 +32,8 @@ def _sanitize_user_data_fields(user_data: Dict[str, Any]) -> Dict[str, Any]:
         user_data["skills"] = []
     if not isinstance(user_data.get("qualifications"), list):
         user_data["qualifications"] = []
+    if not isinstance(user_data.get("trainings"), list):
+        user_data["trainings"] = []
     if "preferences" in user_data and not isinstance(user_data["preferences"], str):
         user_data["preferences"] = None
     if "emergencyContactDetails" in user_data and not isinstance(user_data["emergencyContactDetails"], str):
@@ -120,7 +122,7 @@ async def admin_create_user(
             "assignedRoleIds": user_create_data.assignedRoleIds or [],
             "createdAt": firestore.SERVER_TIMESTAMP,
             "updatedAt": firestore.SERVER_TIMESTAMP,
-            "skills": [], "qualifications": [],
+            "skills": [], "qualifications": [], "trainings": [],
             "availability": UserAvailability().model_dump(),
         }
         user_doc_ref = db.collection(USERS_COLLECTION).document(firebase_user.uid)

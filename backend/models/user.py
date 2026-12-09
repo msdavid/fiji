@@ -1,7 +1,7 @@
 from pydantic import BaseModel, EmailStr, Field, ConfigDict, field_validator, model_validator
-from typing import Optional, List, Dict, Any, Literal, Set 
-from datetime import datetime, date, time 
-import re 
+from typing import Optional, List, Dict, Any, Literal, Set, Union, Annotated
+from datetime import datetime, date, time
+import re
 
 TIME_REGEX = r"^([01]\d|2[0-3]):([0-5]\d)$"
 DATE_REGEX = r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$"
@@ -55,14 +55,36 @@ class UserAvailability(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+class LanguageSkill(BaseModel):
+    type: Literal["language"] = "language"
+    language: str = Field(..., min_length=1, max_length=50, description="Name of the language.")
+    proficiencies: List[Literal["speak", "read", "write"]] = Field(default_factory=list, description="Proficiencies held for this language.")
+
+    model_config = ConfigDict(from_attributes=True)
+
+class OtherSkill(BaseModel):
+    type: Literal["other"] = "other"
+    value: str = Field(..., min_length=1, max_length=200, description="Free-text description of the skill.")
+
+    model_config = ConfigDict(from_attributes=True)
+
+SkillItem = Annotated[Union[LanguageSkill, OtherSkill], Field(discriminator="type")]
+
+class TrainingItem(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200, description="Name of the training.")
+    completionDate: str = Field(..., pattern=DATE_REGEX, description="Date the training was completed, in YYYY-MM-DD format.")
+
+    model_config = ConfigDict(from_attributes=True)
+
 class UserBase(BaseModel):
     email: EmailStr = Field(..., description="User's email address.")
     firstName: Optional[str] = Field(None, min_length=1, max_length=50, description="User's first name.")
     lastName: Optional[str] = Field(None, min_length=1, max_length=50, description="User's last name.")
     phone: Optional[str] = Field(None, description="User's phone number.")
     emergencyContactDetails: Optional[str] = Field(None, description="Emergency contact details (e.g., name, relation, phone).")
-    skills: Optional[List[str]] = Field(default_factory=list, description="List of user's skills.")
+    skills: Optional[List[SkillItem]] = Field(default_factory=list, description="List of user's skills (language or freeform).")
     qualifications: Optional[List[str]] = Field(default_factory=list, description="List of user's qualifications.")
+    trainings: Optional[List[TrainingItem]] = Field(default_factory=list, description="List of trainings completed by the user.")
     preferences: Optional[str] = Field(None, description="User's preferences as a string (e.g., free text, or JSON string).")
     profilePictureUrl: Optional[str] = Field(None, description="URL of the user's profile picture.")
     availability: Optional[UserAvailability] = Field(default_factory=UserAvailability, description="User's structured availability information.")
@@ -86,8 +108,9 @@ class UserUpdate(BaseModel):
     lastName: Optional[str] = Field(None, min_length=1, max_length=50)
     phone: Optional[str] = None
     emergencyContactDetails: Optional[str] = None
-    skills: Optional[List[str]] = None
+    skills: Optional[List[SkillItem]] = None
     qualifications: Optional[List[str]] = None
+    trainings: Optional[List[TrainingItem]] = None
     preferences: Optional[str] = None 
     profilePictureUrl: Optional[str] = None
     availability: Optional[UserAvailability] = None 

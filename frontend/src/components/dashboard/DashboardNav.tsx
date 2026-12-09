@@ -59,7 +59,7 @@ export default function DashboardNav() {
       return;
     }
     try {
-      await sendPasswordResetEmail(auth, user.email);
+      await sendPasswordResetEmail(auth, user.email, { url: `${window.location.origin}/reset-password` });
       addToast(`Password reset email sent to ${user.email}. Please check your inbox.`, 'success');
     } catch (error: any) {
       console.error('Password Reset Error:', error);
