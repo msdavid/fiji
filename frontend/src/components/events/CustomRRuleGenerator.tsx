@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { RRule, RRuleSet, rrulestr, Weekday, Frequency as RRuleFrequency } from 'rrule';
 import { format, parseISO, isValid as isValidDate } from 'date-fns'; 
 
@@ -106,9 +106,16 @@ const CustomRRuleGenerator: React.FC<CustomRRuleGeneratorProps> = ({
   const [isMounted, setIsMounted] = useState(false);
   const [recurrenceEnabled, setRecurrenceEnabled] = useState(() => !!value); 
 
-  const [options, setOptions] = useState<RRuleOptionsState>(() => 
+  const [options, setOptions] = useState<RRuleOptionsState>(() =>
     calculateDefaultOptions(getValidDtStart(eventStartDate))
   );
+
+  // Set by the value-parsing effect right before it syncs `options` to
+  // match an externally-changed `value`. The generation effect checks this
+  // at the top of the SAME commit and skips its run when set, so it never
+  // acts on a stale `options` closure (from before that sync lands) and
+  // regenerates/re-commits a rule derived from out-of-date options.
+  const skipNextGenerationRef = useRef(false);
 
   useEffect(() => {
     setIsMounted(true);
@@ -135,6 +142,7 @@ const CustomRRuleGenerator: React.FC<CustomRRuleGeneratorProps> = ({
         const newOptionsState = parseRRuleToOptions(value, currentDtStart);
         if (newOptionsState) {
           if (!deepEqual(options, newOptionsState)) {
+            skipNextGenerationRef.current = true;
             setOptions(newOptionsState);
           }
           successfullyParsed = true;
@@ -142,16 +150,22 @@ const CustomRRuleGenerator: React.FC<CustomRRuleGeneratorProps> = ({
       } catch (e) { console.error("[CustomRRuleGenerator] Error parsing RRULE string:", e, "Input value:", value); }
 
       if (recurrenceEnabled !== successfullyParsed) setRecurrenceEnabled(successfullyParsed);
-      
+
       if (!successfullyParsed) {
         const defaultOpts = calculateDefaultOptions(currentDtStart);
-        if (!deepEqual(options, defaultOpts)) setOptions(defaultOpts);
-        if (value !== "" && currentDtStart) onChange(""); 
+        if (!deepEqual(options, defaultOpts)) {
+          skipNextGenerationRef.current = true;
+          setOptions(defaultOpts);
+        }
+        if (value !== "" && currentDtStart) onChange("");
       }
-    } else { 
+    } else {
       const defaultOpts = calculateDefaultOptions(currentDtStart);
-      if (!deepEqual(options, defaultOpts)) setOptions(defaultOpts);
-      if (recurrenceEnabled) setRecurrenceEnabled(false); 
+      if (!deepEqual(options, defaultOpts)) {
+        skipNextGenerationRef.current = true;
+        setOptions(defaultOpts);
+      }
+      if (recurrenceEnabled) setRecurrenceEnabled(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, eventStartDate, isMounted]); 
@@ -160,7 +174,16 @@ const CustomRRuleGenerator: React.FC<CustomRRuleGeneratorProps> = ({
   useEffect(() => {
     if (!isMounted) return;
 
-    if (!recurrenceEnabled) { 
+    if (skipNextGenerationRef.current) {
+      // `options` was just synced FROM `value` by the effect above, in this
+      // same commit — nothing for this effect to do (options already
+      // matches what's committed; regenerating from it now would use a
+      // stale `options` closure if options update hasn't landed yet).
+      skipNextGenerationRef.current = false;
+      return;
+    }
+
+    if (!recurrenceEnabled) {
       if (value !== "") onChange(""); 
       return;
     }
@@ -210,20 +233,7 @@ const CustomRRuleGenerator: React.FC<CustomRRuleGeneratorProps> = ({
       const rule = new RRule(rruleOptions as RRule.Options);
       const newRuleString = rule.toString();
       if (newRuleString !== value) {
-        // Compare against what `value` currently MEANS (its parsed
-        // options), not its raw text — regenerating the string reformats
-        // DTSTART from `eventStartDate` fresh each time, which can differ
-        // trivially from the DTSTART already embedded in `value` even when
-        // nothing the user cares about has changed. Committing in that
-        // case would create an onChange <-> value-parse loop (the "Ends"
-        // section appearing to keep refreshing). Only commit when the
-        // current `options` actually differ from what `value` represents.
-        let currentValueOptions: RRuleOptionsState | null = null;
-        try { currentValueOptions = value ? parseRRuleToOptions(value, dtStart) : null; } catch { /* treat as different */ }
-
-        if (!currentValueOptions || !deepEqual(options, currentValueOptions)) {
-          onChange(newRuleString);
-        }
+        onChange(newRuleString);
       }
     } catch (e) {
       console.error("[CustomRRuleGenerator] Error generating RRULE string:", e, "Options:", rruleOptions);
