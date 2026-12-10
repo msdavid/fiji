@@ -6,6 +6,7 @@ from google.cloud.firestore_v1.field_path import FieldPath
 import datetime
 import itertools
 import json
+import os
 from dateutil import rrule
 from dateutil.relativedelta import relativedelta
 
@@ -701,11 +702,24 @@ async def _run_auto_renew(db: firestore.AsyncClient) -> Dict[str, Any]:
 
     return {"renewedCount": len(renewed), "renewed": renewed}
 
-@router.post("/auto-renew", dependencies=[Depends(require_permission("events", "admin_renew"))])
-async def trigger_auto_renew(db: firestore.AsyncClient = Depends(get_db)):
+@router.post("/auto-renew")
+async def trigger_auto_renew(
+    request: Request,
+    db: firestore.AsyncClient = Depends(get_db),
+    current_rbac_user: Optional[RBACUser] = Depends(get_current_session_user_with_rbac),
+):
     """Finds autoRenew events/series that ended yesterday and clones them to
-    continue. Intended to run nightly; not yet wired to a scheduler, so for
-    now this must be triggered manually (sysadmin-only) via this endpoint."""
+    continue. Runs nightly via a Cloud Scheduler job authenticated with a
+    shared secret header (AUTO_RENEW_SECRET); a sysadmin session also works,
+    for manual triggering."""
+    secret_header = request.headers.get("X-Auto-Renew-Secret")
+    expected_secret = os.getenv("AUTO_RENEW_SECRET")
+    is_authorized_by_secret = bool(expected_secret) and secret_header == expected_secret
+    is_authorized_by_session = bool(current_rbac_user and current_rbac_user.is_sysadmin)
+
+    if not (is_authorized_by_secret or is_authorized_by_session):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to trigger auto-renew.")
+
     try:
         return await _run_auto_renew(db)
     except Exception as e:

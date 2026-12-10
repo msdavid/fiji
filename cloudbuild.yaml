@@ -22,6 +22,7 @@ substitutions:
   _MAILGUN_DOMAIN: ''
   _EMAIL_SENDER: ''
   _EMAIL_SENDER_NAME: 'Fiji Platform'
+  _AUTO_RENEW_SECRET: '' # Shared secret the Cloud Scheduler auto-renew job sends via X-Auto-Renew-Secret
 
 steps:
   # --- Backend Steps ---
@@ -85,7 +86,7 @@ steps:
       - '--platform=managed'
       - '--quiet'
       - '--allow-unauthenticated'
-      - '--set-env-vars=GOOGLE_CLOUD_PROJECT=${_PROJECT_ID},CORS_ALLOWED_ORIGINS=${_CORS_ALLOWED_ORIGINS},MAILGUN_API_KEY=${_MAILGUN_API_KEY},MAILGUN_DOMAIN=${_MAILGUN_DOMAIN},EMAIL_SENDER=${_EMAIL_SENDER},EMAIL_SENDER_NAME=${_EMAIL_SENDER_NAME},FRONTEND_URL=${_FRONTEND_URL}'
+      - '--set-env-vars=GOOGLE_CLOUD_PROJECT=${_PROJECT_ID},CORS_ALLOWED_ORIGINS=${_CORS_ALLOWED_ORIGINS},MAILGUN_API_KEY=${_MAILGUN_API_KEY},MAILGUN_DOMAIN=${_MAILGUN_DOMAIN},EMAIL_SENDER=${_EMAIL_SENDER},EMAIL_SENDER_NAME=${_EMAIL_SENDER_NAME},FRONTEND_URL=${_FRONTEND_URL},AUTO_RENEW_SECRET=${_AUTO_RENEW_SECRET}'
     id: 'Deploy Backend to Cloud Run'
     waitFor: ['Push Backend Image (Latest)']
 
