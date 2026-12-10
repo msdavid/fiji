@@ -17,6 +17,10 @@ substitutions:
   _NEXT_PUBLIC_FIREBASE_APP_ID: ''
   _NEXT_PUBLIC_BACKEND_URL: ''
   _CORS_ALLOWED_ORIGINS: '' # Frontend URL(s), comma-separated, allowed to call the backend
+  _MAILGUN_API_KEY: ''
+  _MAILGUN_DOMAIN: ''
+  _EMAIL_SENDER: ''
+  _EMAIL_SENDER_NAME: 'Fiji Platform'
 
 steps:
   # --- Backend Steps ---
@@ -80,7 +84,7 @@ steps:
       - '--platform=managed'
       - '--quiet'
       - '--allow-unauthenticated'
-      - '--set-env-vars=GOOGLE_CLOUD_PROJECT=${_PROJECT_ID},CORS_ALLOWED_ORIGINS=${_CORS_ALLOWED_ORIGINS}'
+      - '--set-env-vars=GOOGLE_CLOUD_PROJECT=${_PROJECT_ID},CORS_ALLOWED_ORIGINS=${_CORS_ALLOWED_ORIGINS},MAILGUN_API_KEY=${_MAILGUN_API_KEY},MAILGUN_DOMAIN=${_MAILGUN_DOMAIN},EMAIL_SENDER=${_EMAIL_SENDER},EMAIL_SENDER_NAME=${_EMAIL_SENDER_NAME}'
     id: 'Deploy Backend to Cloud Run'
     waitFor: ['Push Backend Image (Latest)']
 
