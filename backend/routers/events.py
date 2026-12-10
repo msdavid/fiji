@@ -456,6 +456,37 @@ async def list_events(
             all_event_wg_ids_flat.update(event_data["workingGroupIds"])
 
 
+        # All volunteers signed up per event instance (not just the current
+        # user), for the "Volunteers: X/Y" count and names tooltip shown in
+        # the events list.
+        all_instance_assignments: Dict[str, Dict[str, List[str]]] = {}
+        if temp_event_data_list:
+            master_event_ids_for_counts = [e['id'] for e in temp_event_data_list]
+            for i in range(0, len(master_event_ids_for_counts), MAX_FIRESTORE_IN_QUERY_LIMIT):
+                batch_event_ids = master_event_ids_for_counts[i:i+MAX_FIRESTORE_IN_QUERY_LIMIT]
+                if not batch_event_ids: continue
+
+                all_assignments_query_fs = db.collection(ASSIGNMENTS_COLLECTION) \
+                    .where(filter=FieldFilter("assignableType", "==", "event")) \
+                    .where(filter=FieldFilter("assignableId", "in", batch_event_ids))
+
+                async for assign_doc in all_assignments_query_fs.stream():
+                    assign_data = assign_doc.to_dict()
+                    event_id = assign_data.get("assignableId")
+                    volunteer_user_id = assign_data.get("userId")
+                    instance_start_dt = assign_data.get("event_instance_start_date_time")
+                    if not (event_id and volunteer_user_id and instance_start_dt):
+                        continue
+                    if isinstance(instance_start_dt, datetime.datetime):
+                        if instance_start_dt.tzinfo is None:
+                            instance_start_dt = instance_start_dt.replace(tzinfo=datetime.timezone.utc)
+                        instance_start_iso = instance_start_dt.isoformat()
+                    else:
+                        instance_start_iso = str(instance_start_dt)
+
+                    all_instance_assignments.setdefault(event_id, {}).setdefault(instance_start_iso, []).append(volunteer_user_id)
+                    all_user_ids_to_fetch.add(volunteer_user_id)
+
         user_details_map = {}
         if all_user_ids_to_fetch:
             user_ids_list = list(all_user_ids_to_fetch)
@@ -466,6 +497,11 @@ async def list_events(
                 for user_doc_snap in users_snapshot_docs: user_details_map[user_doc_snap.id] = user_doc_snap.to_dict()
         
         wg_names_map = await _get_working_group_names_map(db, list(all_event_wg_ids_flat))
+
+        def _volunteer_display_name(user_id: str) -> str:
+            details = user_details_map.get(user_id, {})
+            name = f"{details.get('firstName', '')} {details.get('lastName', '')}".strip()
+            return name or details.get('email') or user_id
 
         if current_rbac_user and current_rbac_user.uid and temp_event_data_list:
             master_event_ids = [e['id'] for e in temp_event_data_list]
@@ -549,21 +585,34 @@ async def list_events(
                         instance_start_iso = instance_start_utc.isoformat()
                         is_signed_up = user_assignments.get(master_event_data['id'], {}).get(instance_start_iso) is not None if current_rbac_user else None
                         assignment_status = user_assignments.get(master_event_data['id'], {}).get(instance_start_iso) if is_signed_up else None
-                        
-                        final_events_list.append(EventWithSignupStatus(**instance_data, isCurrentUserSignedUp=is_signed_up, currentUserAssignmentStatus=assignment_status))
+                        volunteer_ids = all_instance_assignments.get(master_event_data['id'], {}).get(instance_start_iso, [])
+
+                        final_events_list.append(EventWithSignupStatus(
+                            **instance_data, isCurrentUserSignedUp=is_signed_up, currentUserAssignmentStatus=assignment_status,
+                            currentVolunteerCount=len(volunteer_ids), volunteerNames=[_volunteer_display_name(uid) for uid in volunteer_ids],
+                        ))
                 except ValueError as e:
                     # print(f"Warning: Could not parse rrule for event {master_event_data['id']}: {e}") # Keep this for dev if needed
                     if master_event_dt_start >= from_datetime_utc and master_event_dt_start <= to_datetime_utc:
-                        is_signed_up = user_assignments.get(master_event_data['id'], {}).get(master_event_dt_start.isoformat()) is not None if current_rbac_user else None
-                        assignment_status = user_assignments.get(master_event_data['id'], {}).get(master_event_dt_start.isoformat()) if is_signed_up else None
-                        final_events_list.append(EventWithSignupStatus(**master_event_data, isCurrentUserSignedUp=is_signed_up, currentUserAssignmentStatus=assignment_status))
+                        start_iso = master_event_dt_start.isoformat()
+                        is_signed_up = user_assignments.get(master_event_data['id'], {}).get(start_iso) is not None if current_rbac_user else None
+                        assignment_status = user_assignments.get(master_event_data['id'], {}).get(start_iso) if is_signed_up else None
+                        volunteer_ids = all_instance_assignments.get(master_event_data['id'], {}).get(start_iso, [])
+                        final_events_list.append(EventWithSignupStatus(
+                            **master_event_data, isCurrentUserSignedUp=is_signed_up, currentUserAssignmentStatus=assignment_status,
+                            currentVolunteerCount=len(volunteer_ids), volunteerNames=[_volunteer_display_name(uid) for uid in volunteer_ids],
+                        ))
 
-            else: 
+            else:
                 if master_event_dt_start >= from_datetime_utc and master_event_dt_start <= to_datetime_utc:
                     event_start_iso = master_event_dt_start.isoformat()
                     is_signed_up = user_assignments.get(master_event_data['id'], {}).get(event_start_iso) is not None if current_rbac_user else None
                     assignment_status = user_assignments.get(master_event_data['id'], {}).get(event_start_iso) if is_signed_up else None
-                    final_events_list.append(EventWithSignupStatus(**master_event_data, isCurrentUserSignedUp=is_signed_up, currentUserAssignmentStatus=assignment_status))
+                    volunteer_ids = all_instance_assignments.get(master_event_data['id'], {}).get(event_start_iso, [])
+                    final_events_list.append(EventWithSignupStatus(
+                        **master_event_data, isCurrentUserSignedUp=is_signed_up, currentUserAssignmentStatus=assignment_status,
+                        currentVolunteerCount=len(volunteer_ids), volunteerNames=[_volunteer_display_name(uid) for uid in volunteer_ids],
+                    ))
         
         final_events_list.sort(key=lambda e: e.dateTime)
         

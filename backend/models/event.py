@@ -109,6 +109,8 @@ class EventResponse(EventBase):
 class EventWithSignupStatus(EventResponse):
     isCurrentUserSignedUp: Optional[bool] = Field(None, description="Indicates if the current user is signed up for this event instance")
     currentUserAssignmentStatus: Optional[str] = Field(None, description="Status of the current user's assignment (e.g., confirmed, waitlisted)")
+    currentVolunteerCount: Optional[int] = Field(None, description="Number of volunteers signed up for this specific event instance")
+    volunteerNames: Optional[List[str]] = Field(None, description="Display names of volunteers signed up for this specific event instance")
     # For recurring events, dateTime and endTime on this model will represent a specific instance
     # The parent EventResponse might hold the "template" or first occurrence details.
     # The recurrence_rule will be on the parent EventResponse.
