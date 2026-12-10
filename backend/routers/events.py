@@ -412,10 +412,7 @@ async def list_events(
         # query = query.where(filter=FieldFilter("dateTime", ">=", from_datetime_utc))
         # query = query.where(filter=FieldFilter("dateTime", "<=", to_datetime_utc)) 
 
-        if q:
-            q_lower = q.lower()
-            query = query.where(filter=FieldFilter("eventName_lower", ">=", q_lower)).where(filter=FieldFilter("eventName_lower", "<=", q_lower + '\uf8ff'))
-
+        q_lower = q.lower().strip() if q else None
 
         docs_snapshot = query.stream()
         user_assignments: Dict[str, Dict[str, str]] = {} 
@@ -423,10 +420,13 @@ async def list_events(
         all_user_ids_to_fetch: Set[str] = set()
         all_event_wg_ids_flat: Set[str] = set() 
 
-        async for doc in docs_snapshot: 
+        async for doc in docs_snapshot:
             event_data = doc.to_dict()
             event_data['id'] = doc.id
-            
+
+            if q_lower and q_lower not in (event_data.get("eventName_lower") or event_data.get("eventName", "").lower()):
+                continue
+
             if "workingGroupIds" not in event_data:
                 if event_data.get("workingGroupId"):
                     event_data["workingGroupIds"] = [event_data["workingGroupId"]]
