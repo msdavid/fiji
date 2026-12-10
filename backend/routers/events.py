@@ -39,6 +39,21 @@ async def _get_user_details(db: firestore.AsyncClient, user_id: str) -> dict:
     user_doc = await user_ref.get() 
     return user_doc.to_dict() if user_doc.exists else {}
 
+def _rebase_recurrence_rule_dtstart(recurrence_rule_str: str, new_dtstart: datetime.datetime) -> str:
+    """Replaces the embedded DTSTART line in an RRULE string with new_dtstart,
+    keeping the RRULE line (FREQ/COUNT/UNTIL/BYDAY/etc.) unchanged. Needed
+    because rrulestr() honors a string's own embedded DTSTART over any
+    dtstart= passed alongside it, so just changing the dateTime *field*
+    on an event without also rebasing this string leaves every expansion
+    of the recurrence (e.g. the events list) still anchored to the old date."""
+    new_dtstart_utc = new_dtstart.astimezone(datetime.timezone.utc)
+    dtstart_line = f"DTSTART:{new_dtstart_utc.strftime('%Y%m%dT%H%M%S')}Z"
+    lines = recurrence_rule_str.split("\n")
+    rebased_lines = [dtstart_line if line.startswith("DTSTART") else line for line in lines]
+    if not any(line.startswith("DTSTART") for line in lines):
+        rebased_lines.insert(0, dtstart_line)
+    return "\n".join(rebased_lines)
+
 def _generate_bounded_instance_starts(recurrence_rule_str: str, dtstart: datetime.datetime, max_count: int = 10000) -> Optional[Set[datetime.datetime]]:
     """Returns the full set of occurrence start times for a COUNT- or UNTIL-bounded
     recurrence rule, or None if the rule is unbounded (nothing to prune) or unparseable."""
@@ -705,6 +720,8 @@ async def _run_auto_renew(db: firestore.AsyncClient) -> Dict[str, Any]:
         clone_data["updatedAt"] = firestore.SERVER_TIMESTAMP
         clone_data["eventName_lower"] = (event_data.get("eventName") or "").lower()
         clone_data["autoRenew"] = True
+        if clone_data.get("recurrence_rule"):
+            clone_data["recurrence_rule"] = _rebase_recurrence_rule_dtstart(clone_data["recurrence_rule"], new_date_time)
 
         new_doc_ref = db.collection(EVENTS_COLLECTION).document()
         await new_doc_ref.set(clone_data)
