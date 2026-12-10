@@ -93,7 +93,7 @@ const calculateDefaultOptions = (dtStartInput: Date | null): RRuleOptionsState =
         interval: 1,
         byweekday: isValidDt ? [dtStart.getDay() === 0 ? 6 : dtStart.getDay() -1] : [], 
         bymonthday: isValidDt ? dtStart.getDate() : null,
-        endCondition: 'NEVER' as EndCondition,
+        endCondition: 'AFTER_OCCURRENCES' as EndCondition,
         until: '',
         count: null,
     };
@@ -258,8 +258,8 @@ const CustomRRuleGenerator: React.FC<CustomRRuleGeneratorProps> = ({
         freq: newFreq,
         byweekday: newFreq === 'WEEKLY' ? freshDefaults.byweekday : [],
         bymonthday: newFreq === 'MONTHLY' ? freshDefaults.bymonthday : null,
-        interval: 1, 
-        endCondition: 'NEVER', 
+        interval: 1,
+        endCondition: 'AFTER_OCCURRENCES',
         until: '',
         count: null,
       };
@@ -408,7 +408,7 @@ const CustomRRuleGenerator: React.FC<CustomRRuleGeneratorProps> = ({
             <label htmlFor="endCondition" className={labelBaseClass}>Ends</label>
             <div className="flex items-center space-x-3 mt-1">
                 <select id="endCondition" value={options.endCondition} onChange={handleEndConditionChange} className={`${inputBaseClass} w-auto`}>
-                    <option value="NEVER">Never</option> <option value="ON_DATE">On date</option> <option value="AFTER_OCCURRENCES">After</option>
+                    <option value="ON_DATE">On date</option> <option value="AFTER_OCCURRENCES">After</option>
                 </select>
                 {options.endCondition === 'ON_DATE' && (
                     <input type="date" id="until" value={options.until} onChange={handleUntilDateChange} className={`${inputBaseClass} w-auto`}/>

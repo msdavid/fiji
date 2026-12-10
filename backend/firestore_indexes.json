@@ -87,7 +87,7 @@
           "order": "ASCENDING"
         },
         {
-          "fieldPath": "eventName",
+          "fieldPath": "eventName_lower",
           "order": "ASCENDING"
         }
       ]

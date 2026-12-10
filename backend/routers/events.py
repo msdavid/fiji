@@ -135,6 +135,7 @@ async def create_event(
         new_event_dict["createdByUserId"] = current_rbac_user.uid
         new_event_dict["createdAt"] = firestore.SERVER_TIMESTAMP
         new_event_dict["updatedAt"] = firestore.SERVER_TIMESTAMP
+        new_event_dict["eventName_lower"] = new_event_dict["eventName"].lower()
         
         if new_event_dict.get("recurrence_rule"):
             try:
@@ -224,6 +225,9 @@ async def update_event(
 
         if not update_data_dict:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No update data provided.")
+
+        if "eventName" in update_data_dict:
+            update_data_dict["eventName_lower"] = update_data_dict["eventName"].lower()
 
         effective_recurrence_rule = update_data_dict.get("recurrence_rule", existing_event_data.get("recurrence_rule"))
         if effective_recurrence_rule and ("recurrence_rule" in update_data_dict or "dateTime" in update_data_dict):
@@ -409,7 +413,8 @@ async def list_events(
         # query = query.where(filter=FieldFilter("dateTime", "<=", to_datetime_utc)) 
 
         if q:
-            query = query.where(filter=FieldFilter("eventName", ">=", q)).where(filter=FieldFilter("eventName", "<=", q + '\uf8ff'))
+            q_lower = q.lower()
+            query = query.where(filter=FieldFilter("eventName_lower", ">=", q_lower)).where(filter=FieldFilter("eventName_lower", "<=", q_lower + '\uf8ff'))
 
 
         docs_snapshot = query.stream()
