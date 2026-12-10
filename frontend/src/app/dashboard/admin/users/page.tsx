@@ -17,8 +17,7 @@ interface UserProfile {
   status: string;
   assignedRoleIds?: string[];
   assignedRoleNames?: string[];
-  createdAt: string; 
-  profilePictureUrl?: string;
+  createdAt: string;
 }
 
 export default function AdminUserManagementPage() {
@@ -209,13 +208,9 @@ export default function AdminUserManagementPage() {
                   <tr key={userEntry.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors duration-150">
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
                         <div className="flex items-center">
-                            {userEntry.profilePictureUrl ? (
-                                <img src={userEntry.profilePictureUrl} alt={`${userEntry.firstName} ${userEntry.lastName}`} className="h-10 w-10 rounded-full mr-3 object-cover" />
-                            ) : (
-                                <div className="h-10 w-10 rounded-full bg-indigo-100 dark:bg-indigo-800 mr-3 flex items-center justify-center text-sm font-semibold text-indigo-600 dark:text-indigo-300">
-                                    {(userEntry.firstName?.[0] || '').toUpperCase()}{(userEntry.lastName?.[0] || '').toUpperCase() || (userEntry.email?.[0] || '').toUpperCase()}
-                                </div>
-                            )}
+                            <div className="h-10 w-10 rounded-full bg-indigo-100 dark:bg-indigo-800 mr-3 flex items-center justify-center text-sm font-semibold text-indigo-600 dark:text-indigo-300">
+                                {(userEntry.firstName?.[0] || '').toUpperCase()}{(userEntry.lastName?.[0] || '').toUpperCase() || (userEntry.email?.[0] || '').toUpperCase()}
+                            </div>
                             <Link href={`/dashboard/admin/profile/${userEntry.id}`} className="hover:underline">
                                 {userEntry.firstName || 'N/A'} {userEntry.lastName || ''}
                             </Link>

@@ -13,14 +13,14 @@ import { Training } from '@/lib/trainings';
 
 interface UserDetails {
   id: string; email: string; firstName?: string; lastName?: string; phone?: string;
-  profilePictureUrl?: string; status: 'active' | 'disabled' | 'pending_verification';
+  status: 'active' | 'disabled' | 'pending_verification';
   assignedRoleIds: string[]; skills?: Skill[]; qualifications?: string[]; trainings?: Training[];
   preferences?: string; emergencyContactDetails?: string; notes?: string;
   createdAt: string; updatedAt?: string;
 }
 interface Role { id: string; roleName: string; description?: string; }
 interface UserUpdatePayload {
-  firstName?: string; lastName?: string; phone?: string; profilePictureUrl?: string;
+  firstName?: string; lastName?: string; phone?: string;
   status?: 'active' | 'disabled' | 'pending_verification'; assignedRoleIds?: string[];
   skills?: Skill[]; qualifications?: string[]; trainings?: Training[]; preferences?: string;
   emergencyContactDetails?: string; notes?: string;
@@ -63,7 +63,7 @@ export default function EditUserPage() {
       setOriginalUser(result.data);
       setFormData({
         firstName: result.data.firstName || '', lastName: result.data.lastName || '',
-        phone: result.data.phone || '', profilePictureUrl: result.data.profilePictureUrl || '',
+        phone: result.data.phone || '',
         status: result.data.status, assignedRoleIds: result.data.assignedRoleIds || [],
         skills: result.data.skills || [], qualifications: result.data.qualifications || [],
         trainings: result.data.trainings || [],
@@ -142,7 +142,6 @@ export default function EditUserPage() {
     if (formData.firstName !== (originalUser.firstName || '')) payload.firstName = formData.firstName;
     if (formData.lastName !== (originalUser.lastName || '')) payload.lastName = formData.lastName;
     if (formData.phone !== (originalUser.phone || '')) payload.phone = formData.phone;
-    if (formData.profilePictureUrl !== (originalUser.profilePictureUrl || '')) payload.profilePictureUrl = formData.profilePictureUrl;
     if (formData.status !== originalUser.status) payload.status = formData.status;
     const sortedFormDataRoles = [...(formData.assignedRoleIds || [])].sort();
     const sortedOriginalRoles = [...(originalUser.assignedRoleIds || [])].sort();
@@ -217,7 +216,6 @@ export default function EditUserPage() {
               <div><label htmlFor="lastName" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Last Name</label><input type="text" name="lastName" id="lastName" value={formData.lastName || ''} onChange={handleChange} className={baseInputStyles} /></div>
               <div><label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email Address</label><input type="email" name="email" id="email" value={originalUser?.email || ''} disabled className={disabledInputStyles} /><p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Email cannot be changed by an admin.</p></div>
               <div><label htmlFor="phone" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Phone Number</label><input type="tel" name="phone" id="phone" value={formData.phone || ''} onChange={handleChange} className={baseInputStyles} placeholder="+65 9123 4567" /></div>
-              <div><label htmlFor="profilePictureUrl" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Profile Picture URL</label><input type="url" name="profilePictureUrl" id="profilePictureUrl" value={formData.profilePictureUrl || ''} onChange={handleChange} className={baseInputStyles} /></div>
             </div>
           </section>
           <section className="border-b border-gray-200 dark:border-gray-700 pb-6 mb-6">

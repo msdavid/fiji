@@ -18,8 +18,7 @@ interface UserProfileFromBackend {
   skills?: string[]; 
   qualifications?: string[]; 
   preferences?: string;
-  profilePictureUrl?: string | null;
-  privileges: Record<string, string[]>; 
+  privileges: Record<string, string[]>;
   isSysadmin: boolean;
 }
 

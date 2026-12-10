@@ -420,13 +420,7 @@ export default function DashboardNav() {
                   aria-expanded={isDropdownOpen}
                   aria-haspopup="true"
                 >
-                  {userProfile?.profilePictureUrl ? (
-                    <img 
-                      src={userProfile.profilePictureUrl} 
-                      alt="Profile" 
-                      className="w-full h-full object-cover"
-                    />
-                  ) : avatarInitial ? (
+                  {avatarInitial ? (
                     <span className="text-lg font-medium">{avatarInitial}</span>
                   ) : (
                     <span className="material-icons text-xl">person</span> 

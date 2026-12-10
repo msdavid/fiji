@@ -22,7 +22,7 @@ interface UserProfileData {
   uid: string; id: string; email: string; firstName: string; lastName: string;
   phone?: string | null; emergencyContactDetails?: string | null;
   skills?: Skill[] | null; qualifications?: string[] | null; trainings?: Training[] | null; preferences?: string | null;
-  profilePictureUrl?: string | null; availability?: UserAvailability; 
+  availability?: UserAvailability;
   assignedRoleIds: string[]; assignedRoleNames?: string[]; 
   status: string; createdAt: string; updatedAt: string; 
 }
@@ -149,7 +149,7 @@ const AdminViewUserProfilePage = () => {
     );
   }
   
-  const { firstName, lastName, email, status, phone, emergencyContactDetails, skills, qualifications, trainings, preferences, availability, assignedRoleNames, assignedRoleIds, uid, createdAt, updatedAt, profilePictureUrl } = viewedUserProfile;
+  const { firstName, lastName, email, status, phone, emergencyContactDetails, skills, qualifications, trainings, preferences, availability, assignedRoleNames, assignedRoleIds, uid, createdAt, updatedAt } = viewedUserProfile;
   const statusColors: { [key: string]: string } = { active: 'bg-green-100 text-green-800 dark:bg-green-700 dark:text-green-100', pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-700 dark:text-yellow-100', inactive: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100', suspended: 'bg-red-100 text-red-800 dark:bg-red-700 dark:text-red-100', };
   const statusDisplay = status?.replace(/_/g, ' ') || 'N/A';
 
@@ -160,8 +160,7 @@ const AdminViewUserProfilePage = () => {
         <div className="p-6 sm:p-8">
           <div className="flex flex-col sm:flex-row items-start sm:space-x-6 mb-6 pb-6 border-b border-gray-200 dark:border-gray-700">
             <div className="flex-shrink-0 mb-4 sm:mb-0">
-              {profilePictureUrl ? (<img src={profilePictureUrl} alt={`${firstName} ${lastName}'s profile`} className="w-24 h-24 rounded-full object-cover border-4 border-gray-200 dark:border-gray-700 shadow-md" />) 
-                                 : (<div className="w-24 h-24 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-500 dark:text-gray-400 border-2 border-dashed border-gray-300 dark:border-gray-600"><span className="material-icons text-5xl">person_outline</span></div>)}
+              <div className="w-24 h-24 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-500 dark:text-gray-400 border-2 border-dashed border-gray-300 dark:border-gray-600"><span className="material-icons text-5xl">person_outline</span></div>
             </div>
             <div className="flex-grow">
               <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{firstName} {lastName}</h1>

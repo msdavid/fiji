@@ -260,7 +260,7 @@ async def register_user_with_invitation(
         "createdAt": firestore.SERVER_TIMESTAMP,
         "updatedAt": firestore.SERVER_TIMESTAMP,
         "skills": [], "qualifications": [], "trainings": [], "preferences": None,
-        "emergencyContactDetails": None, "profilePictureUrl": None, "notes": None,
+        "emergencyContactDetails": None, "notes": None,
         "availability": { "general_rules": [], "specific_slots": [] },
         "lastLoginAt": None, 
     }
@@ -320,7 +320,7 @@ async def register_user_with_invitation(
     
     default_user_in_db_fields = {
         "phone": None, "emergencyContactDetails": None, "skills": [],
-        "qualifications": [], "trainings": [], "preferences": None, "profilePictureUrl": None,
+        "qualifications": [], "trainings": [], "preferences": None,
         "notes": None, "availability": { "general_rules": [], "specific_slots": [] },
         "lastLoginAt": None
     }

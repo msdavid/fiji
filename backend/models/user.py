@@ -86,7 +86,6 @@ class UserBase(BaseModel):
     qualifications: Optional[List[str]] = Field(default_factory=list, description="List of user's qualifications.")
     trainings: Optional[List[TrainingItem]] = Field(default_factory=list, description="List of trainings completed by the user.")
     preferences: Optional[str] = Field(None, description="User's preferences as a string (e.g., free text, or JSON string).")
-    profilePictureUrl: Optional[str] = Field(None, description="URL of the user's profile picture.")
     availability: Optional[UserAvailability] = Field(default_factory=UserAvailability, description="User's structured availability information.")
     
 class UserCreate(UserBase):
@@ -111,9 +110,8 @@ class UserUpdate(BaseModel):
     skills: Optional[List[SkillItem]] = None
     qualifications: Optional[List[str]] = None
     trainings: Optional[List[TrainingItem]] = None
-    preferences: Optional[str] = None 
-    profilePictureUrl: Optional[str] = None
-    availability: Optional[UserAvailability] = None 
+    preferences: Optional[str] = None
+    availability: Optional[UserAvailability] = None
     notes: Optional[str] = None # Added notes for admin updates
     
     assignedRoleIds: Optional[List[str]] = None # For admin updates
@@ -151,7 +149,6 @@ class UserListResponse(BaseModel):
     assignedRoleIds: Optional[List[str]] = Field(default_factory=list, description="List of role IDs assigned to the user.")
     assignedRoleNames: Optional[List[str]] = Field(default_factory=list, description="Names of assigned roles.")
     createdAt: datetime
-    profilePictureUrl: Optional[str] = None
     model_config = ConfigDict(from_attributes=True)
 
 class UserSearchResponseItem(BaseModel):
