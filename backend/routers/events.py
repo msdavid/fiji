@@ -14,7 +14,8 @@ from dependencies.database import get_db
 from dependencies.rbac import RBACUser, require_permission, is_sysadmin_check
 from dependencies.auth import get_current_session_user_with_rbac 
 from models.event import EventCreate, EventUpdate, EventResponse, EventWithSignupStatus
-from models.assignment import AssignmentCreate, AssignmentResponse, AssignmentUpdate 
+from models.assignment import AssignmentCreate, AssignmentResponse, AssignmentUpdate
+from services.session_service import SessionService 
 
 router = APIRouter(
     prefix="/events",
@@ -706,16 +707,32 @@ async def _run_auto_renew(db: firestore.AsyncClient) -> Dict[str, Any]:
 async def trigger_auto_renew(
     request: Request,
     db: firestore.AsyncClient = Depends(get_db),
-    current_rbac_user: Optional[RBACUser] = Depends(get_current_session_user_with_rbac),
 ):
     """Finds autoRenew events/series that ended yesterday and clones them to
     continue. Runs nightly via a Cloud Scheduler job authenticated with a
     shared secret header (AUTO_RENEW_SECRET); a sysadmin session also works,
-    for manual triggering."""
+    for manual triggering.
+
+    Auth is checked manually here (not via the usual RBAC dependency) since
+    that dependency's OAuth2PasswordBearer raises 401 outright when there's
+    no Authorization header at all — which is exactly the case for the
+    Scheduler's secret-header-only request."""
     secret_header = request.headers.get("X-Auto-Renew-Secret")
     expected_secret = os.getenv("AUTO_RENEW_SECRET")
     is_authorized_by_secret = bool(expected_secret) and secret_header == expected_secret
-    is_authorized_by_session = bool(current_rbac_user and current_rbac_user.is_sysadmin)
+
+    is_authorized_by_session = False
+    if not is_authorized_by_secret:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.lower().startswith("bearer "):
+            token = auth_header[7:]
+            session_service = SessionService(db)
+            session_data = await session_service.verify_session_token(token)
+            if session_data and session_data.get("uid"):
+                user_doc = await db.collection(USERS_COLLECTION).document(session_data["uid"]).get()
+                if user_doc.exists:
+                    assigned_role_ids = user_doc.to_dict().get("assignedRoleIds") or []
+                    is_authorized_by_session = "sysadmin" in assigned_role_ids
 
     if not (is_authorized_by_secret or is_authorized_by_session):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to trigger auto-renew.")
