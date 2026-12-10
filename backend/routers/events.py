@@ -7,6 +7,7 @@ import datetime
 import itertools
 import json
 import os
+from zoneinfo import ZoneInfo
 from dateutil import rrule
 from dateutil.relativedelta import relativedelta
 
@@ -29,6 +30,7 @@ WORKING_GROUPS_COLLECTION = "workingGroups"
 GLOBAL_WG_ID = "organization-wide"  # Fixed ID for the global working group
 MAX_FIRESTORE_IN_QUERY_LIMIT = 30
 MAX_RECURRENCE_SPAN_MONTHS = 3  # A recurring event's last occurrence must fall within this many months of its start
+RENEWAL_TIMEZONE = ZoneInfo("Asia/Singapore")  # Civil calendar the auto-renew nightly job runs in (matches the Cloud Scheduler job's timezone)
 
 
 async def _get_user_details(db: firestore.AsyncClient, user_id: str) -> dict:
@@ -661,14 +663,20 @@ async def _run_auto_renew(db: firestore.AsyncClient) -> Dict[str, Any]:
     the same recurrence_rule (so a recurring series continues as a fresh
     bounded series) and autoRenew=True; the original is flipped to
     autoRenew=False so it's not reprocessed. Assignments are never copied."""
-    yesterday = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=1)).date()
+    # "Yesterday" and "the day after" must be evaluated in the same civil
+    # calendar the nightly job runs in (the Cloud Scheduler job fires at
+    # Asia/Singapore midnight) — not raw UTC. SGT midnight is 16:00 UTC the
+    # *previous* UTC day, so comparing bare UTC .date()s puts everything a
+    # full day late right when it matters most (around the day boundary).
+    now_local = datetime.datetime.now(datetime.timezone.utc).astimezone(RENEWAL_TIMEZONE)
+    yesterday = (now_local - datetime.timedelta(days=1)).date()
     renewed = []
 
     query = db.collection(EVENTS_COLLECTION).where(filter=FieldFilter("autoRenew", "==", True))
     async for doc in query.stream():
         event_data = doc.to_dict()
         last_occurrence_end = _compute_effective_last_occurrence_end(event_data)
-        if not last_occurrence_end or last_occurrence_end.date() != yesterday:
+        if not last_occurrence_end or last_occurrence_end.astimezone(RENEWAL_TIMEZONE).date() != yesterday:
             continue
 
         dt_start = event_data.get("dateTime")
@@ -683,8 +691,11 @@ async def _run_auto_renew(db: firestore.AsyncClient) -> Dict[str, Any]:
             dt_end = dt_end.replace(tzinfo=datetime.timezone.utc)
         occurrence_duration = dt_end - dt_start
 
-        new_start_date = last_occurrence_end.date() + datetime.timedelta(days=1)
-        new_date_time = datetime.datetime.combine(new_start_date, dt_start.timetz())
+        last_occurrence_end_local = last_occurrence_end.astimezone(RENEWAL_TIMEZONE)
+        dt_start_local = dt_start.astimezone(RENEWAL_TIMEZONE)
+        new_start_date_local = last_occurrence_end_local.date() + datetime.timedelta(days=1)
+        new_date_time_local = datetime.datetime.combine(new_start_date_local, dt_start_local.timetz())
+        new_date_time = new_date_time_local.astimezone(datetime.timezone.utc)
         new_end_time = new_date_time + occurrence_duration
 
         clone_data = {k: v for k, v in event_data.items() if k not in ("createdAt", "updatedAt", "dateTime", "endTime")}
