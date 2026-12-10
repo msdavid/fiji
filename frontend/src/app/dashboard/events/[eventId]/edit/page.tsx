@@ -20,8 +20,9 @@ interface EventFormData {
   icon: string; 
   workingGroupIds: string[]; 
   workingGroupId?: string | null; 
-  recurrenceRule?: string; 
+  recurrenceRule?: string;
   recurrence_rule?: string; // Allow snake_case from API response
+  autoRenew?: boolean;
 
   id?: string;
   createdByUserId?: string;
@@ -403,7 +404,8 @@ export default function EditEventPage() {
         organizerUserId: formData.organizerUserId, 
         icon: formData.icon || null,
         workingGroupIds: Array.isArray(formData.workingGroupIds) ? formData.workingGroupIds : [],
-        recurrence_rule: formData.recurrenceRule || null, 
+        recurrence_rule: formData.recurrenceRule || null,
+        autoRenew: !!formData.autoRenew,
       };
       
       Object.keys(payloadToSend).forEach(key => {
@@ -503,6 +505,7 @@ export default function EditEventPage() {
 
       {canEditEvent && formData.eventName !== undefined && ( 
         <div className="bg-white dark:bg-gray-900 shadow-xl rounded-xl p-6 sm:p-8">
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-4"><span className="text-red-500">*</span> indicates a required field</p>
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="border-b border-gray-200 dark:border-gray-700 pb-6">
                 <div className="md:flex md:space-x-6 items-start">
@@ -519,11 +522,11 @@ export default function EditEventPage() {
                 <div className="hidden md:block border-l border-gray-300 dark:border-gray-600 mx-3 h-auto self-stretch"></div>
                 <div className="flex-grow space-y-6">
                     <div>
-                        <label htmlFor="eventName" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Event Name</label>
+                        <label htmlFor="eventName" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Event Name <span className="text-red-500">*</span></label>
                         <input type="text" name="eventName" id="eventName" value={formData.eventName || ''} onChange={handleChange} required className={defaultInputStyle} />
                     </div>
                     <div> 
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Working Groups (select at least one)</label>
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Working Groups <span className="text-red-500">*</span> (select at least one)</label>
                         <div className="mt-1 space-y-2 p-3 border border-gray-300 dark:border-gray-600 rounded-md max-h-48 overflow-y-auto">
                             {workingGroups.length > 0 ? workingGroups.map(wg => (
                             <label key={wg.id} className="flex items-center space-x-3 cursor-pointer p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md">
@@ -550,7 +553,7 @@ export default function EditEventPage() {
                             <input type="text" name="eventType" id="eventType" value={formData.eventType || ''} onChange={handleChange} className={defaultInputStyle} />
                         </div>
                         <div>
-                            <label htmlFor="status" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Status</label>
+                            <label htmlFor="status" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Status <span className="text-red-500">*</span></label>
                             <select name="status" id="status" value={formData.status || 'draft'} onChange={handleChange} required className={defaultInputStyle}>
                                 <option value="draft">Draft</option>
                                 <option value="open_for_signup">Open for Signup</option>
@@ -575,12 +578,12 @@ export default function EditEventPage() {
             <div className="space-y-6 pt-6 border-b border-gray-200 dark:border-gray-700 pb-6">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div>
-                    <label htmlFor="dateTime" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Start Date & Time</label>
+                    <label htmlFor="dateTime" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Start Date & Time <span className="text-red-500">*</span></label>
                     <input type="datetime-local" name="dateTime" id="dateTime" value={formData.dateTime || ''} onChange={handleChange} required
                         className={defaultInputStyle} />
                 </div>
                 <div>
-                    <label htmlFor="endTime" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">End Date & Time</label>
+                    <label htmlFor="endTime" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">End Date & Time <span className="text-red-500">*</span></label>
                     <input type="datetime-local" name="endTime" id="endTime" value={formData.endTime || ''} onChange={handleChange} required
                         className={defaultInputStyle} />
                 </div>
@@ -600,6 +603,24 @@ export default function EditEventPage() {
                     Modify the recurrence pattern. Clear the pattern to make it a single event.
                   </p>
                 </div>
+
+                <div className="flex items-start space-x-2">
+                  <input
+                    type="checkbox"
+                    id="autoRenew"
+                    name="autoRenew"
+                    checked={!!formData.autoRenew}
+                    onChange={e => setFormData(prev => ({ ...prev, autoRenew: e.target.checked }))}
+                    className="h-4 w-4 mt-0.5 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500 dark:bg-gray-700 dark:border-gray-600 dark:focus:ring-indigo-600 dark:ring-offset-gray-800"
+                  />
+                  <label htmlFor="autoRenew" className="text-sm text-gray-700 dark:text-gray-300">
+                    Auto-renew
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">
+                      When this event (or its recurring series) ends, automatically clone it to continue for another equivalent period. Signups are never carried over.
+                    </span>
+                  </label>
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div>
                     <label htmlFor="venue" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Venue</label>
@@ -616,7 +637,7 @@ export default function EditEventPage() {
             
             <div className="space-y-6 pt-6">
                 <div>
-                <label htmlFor="volunteersRequired" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Volunteers Required</label>
+                <label htmlFor="volunteersRequired" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Volunteers Required <span className="text-red-500">*</span></label>
                 <input type="number" name="volunteersRequired" id="volunteersRequired" value={formData.volunteersRequired === undefined ? 0 : formData.volunteersRequired} onChange={handleChange} min="0" required
                         className={defaultInputStyle} />
                 </div>

@@ -34,13 +34,16 @@ interface Event {
   updatedAt: string; 
   isCurrentUserSignedUp?: boolean;
   currentUserAssignmentStatus?: string;
-  organizerUserId?: string; 
-  organizerFirstName?: string; 
+  organizerUserId?: string;
+  organizerFirstName?: string;
   organizerLastName?: string;
-  point_of_contact?: string; 
-  workingGroupId?: string; 
-  workingGroupIds?: string[]; 
-  workingGroupNames?: string[]; 
+  organizerEmail?: string;
+  point_of_contact?: string;
+  workingGroupId?: string;
+  workingGroupIds?: string[];
+  workingGroupNames?: string[];
+  recurrence_rule?: string;
+  autoRenew?: boolean;
 }
 interface EventDetail extends Event {}
 
@@ -103,6 +106,7 @@ export default function EventDetailPage() {
 
   const canEditEvent = userProfile && (hasPrivilege ? hasPrivilege('events', 'edit') : userProfile.isSysadmin);
   const canManageAssignments = userProfile && (hasPrivilege ? hasPrivilege('events', 'manage_assignments') : userProfile.isSysadmin);
+  const canCreateEvent = userProfile && (hasPrivilege ? hasPrivilege('events', 'create') : userProfile.isSysadmin);
 
   const fetchEventDetails = useCallback(async () => {
     if (!idToken || !pageEventId) return;
@@ -278,11 +282,52 @@ export default function EventDetailPage() {
       }
       await fetchEventAssignments(event.id); 
       await fetchEventDetails();
-    } catch (err: any) { setAssignmentsError(err.message); } 
+    } catch (err: any) { setAssignmentsError(err.message); }
     finally { setActionInProgress(false); }
   };
 
-  if (authLoading || isLoadingEvent || (!userProfile && user && !idToken)) { 
+  const formatDateTimeForDraftInput = (isoString?: string): string => {
+    if (!isoString) return '';
+    const date = parseISO(isoString);
+    if (!isValid(date)) return '';
+    const year = date.getFullYear();
+    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const day = date.getDate().toString().padStart(2, '0');
+    const hours = date.getHours().toString().padStart(2, '0');
+    const minutes = date.getMinutes().toString().padStart(2, '0');
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  };
+
+  const handleCloneEvent = () => {
+    if (!event) return;
+    const draft = {
+      eventName: event.eventName,
+      eventType: event.eventType || '',
+      description: event.description || '',
+      dateTime: formatDateTimeForDraftInput(event.dateTime),
+      endTime: formatDateTimeForDraftInput(event.endTime),
+      venue: event.venue || '',
+      volunteersRequired: event.volunteersRequired ?? 1,
+      status: 'draft',
+      organizerUserId: event.organizerUserId || null,
+      icon: event.icon || 'event',
+      workingGroupIds: event.workingGroupIds || (event.workingGroupId ? [event.workingGroupId] : []),
+      recurrenceRule: event.recurrence_rule || '',
+      autoRenew: !!event.autoRenew,
+    };
+    localStorage.setItem('eventFormDraft', JSON.stringify(draft));
+
+    if (event.organizerUserId && (event.organizerFirstName || event.organizerLastName)) {
+      const name = `${event.organizerFirstName || ''} ${event.organizerLastName || ''}`.trim();
+      localStorage.setItem('eventFormDraftOrganizerName', event.organizerEmail ? `${name} (${event.organizerEmail})` : name);
+    } else {
+      localStorage.removeItem('eventFormDraftOrganizerName');
+    }
+
+    router.push('/dashboard/events/new');
+  };
+
+  if (authLoading || isLoadingEvent || (!userProfile && user && !idToken)) {
     return <div className="flex items-center justify-center min-h-screen"><p>Loading event details...</p></div>;
   }
   
@@ -359,14 +404,22 @@ export default function EventDetailPage() {
                     )}
                 </div>
               </div>
-              {canEditEvent && (
-                <Link href={`/dashboard/events/${event.id}/edit`} className="mt-4 sm:mt-0">
-                    <button className="inline-flex items-center py-2 px-4 bg-yellow-500 hover:bg-yellow-600 text-white text-sm font-medium rounded-md shadow-sm">
-                        <span className="material-icons mr-2 text-base">edit</span>
-                        Edit Event
+              <div className="mt-4 sm:mt-0 flex items-center space-x-2">
+                {canCreateEvent && (
+                    <button onClick={handleCloneEvent} className="inline-flex items-center py-2 px-4 bg-gray-500 hover:bg-gray-600 text-white text-sm font-medium rounded-md shadow-sm">
+                        <span className="material-icons mr-2 text-base">content_copy</span>
+                        Clone
                     </button>
-                </Link>
-              )}
+                )}
+                {canEditEvent && (
+                    <Link href={`/dashboard/events/${event.id}/edit`}>
+                        <button className="inline-flex items-center py-2 px-4 bg-yellow-500 hover:bg-yellow-600 text-white text-sm font-medium rounded-md shadow-sm">
+                            <span className="material-icons mr-2 text-base">edit</span>
+                            Edit Event
+                        </button>
+                    </Link>
+                )}
+              </div>
             </div>
             
             {error && !actionInProgress && <p className="text-red-500 text-sm my-4 p-3 bg-red-50 dark:bg-red-900/30 rounded-md">{error}</p>}

@@ -264,7 +264,7 @@ export default function EventsPage() {
 
   const [statusFilter, setStatusFilter] = useState<string>(EVENT_STATUSES.ALL); 
   const [fromDateFilter, setFromDateFilter] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
-  const [daysRangeFilter, setDaysRangeFilter] = useState<string>('14'); 
+  const [daysRangeFilter, setDaysRangeFilter] = useState<string>('90');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [currentTimeTick, setCurrentTimeTick] = useState(new Date()); 
 
@@ -443,7 +443,7 @@ export default function EventsPage() {
 
   const clearAllFilters = () => {
     setFromDateFilter(format(new Date(), 'yyyy-MM-dd'));
-    setDaysRangeFilter('14'); 
+    setDaysRangeFilter('90');
     setStatusFilter(EVENT_STATUSES.ALL);
     setWorkingGroupFilter('all');
     setSearchTerm(''); 

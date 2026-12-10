@@ -21,6 +21,7 @@ class EventBase(BaseModel):
     icon: Optional[str] = Field(None, max_length=50, description="Icon for the event (e.g., material icon name)")
     workingGroupIds: List[str] = Field(..., description="List of Working Group IDs associated with this event. Cannot be empty.")
     recurrence_rule: Optional[str] = Field(None, max_length=255, description="Recurrence rule (e.g., RRULE string) for the event")
+    autoRenew: Optional[bool] = Field(False, description="If true, once this event (or its recurring series) ends, a nightly job clones it to continue for another equivalent period.")
 
     @validator('endTime')
     def end_time_must_be_after_start_time(cls, v, values):
@@ -59,6 +60,7 @@ class EventUpdate(BaseModel):
     icon: Optional[str] = Field(None, max_length=50)
     workingGroupIds: Optional[List[str]] = Field(None, description="List of Working Group IDs. If provided, cannot be empty.")
     recurrence_rule: Optional[str] = Field(None, max_length=255, description="Recurrence rule (e.g., RRULE string) for the event. Can be set to null to remove recurrence.")
+    autoRenew: Optional[bool] = Field(None, description="If true, once this event (or its recurring series) ends, a nightly job clones it to continue for another equivalent period.")
 
 
     @validator('endTime', always=True) # always=True ensures this runs even if endTime is None but dateTime is present

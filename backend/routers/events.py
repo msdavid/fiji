@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, Depends, status, Query, Request 
-from typing import List, Optional, Dict, Set
+from typing import List, Optional, Dict, Set, Any
 from firebase_admin import firestore
 from google.cloud.firestore_v1.base_query import FieldFilter 
 from google.cloud.firestore_v1.field_path import FieldPath 
@@ -625,6 +625,93 @@ async def list_events(
         print(f"Error in list_events: {str(e)}") # Keep this for critical errors
         traceback.print_exc()
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"An unexpected error occurred while listing events: {str(e)}")
+
+def _compute_effective_last_occurrence_end(event_data: Dict) -> Optional[datetime.datetime]:
+    """Returns when this event (or, if recurring, its last bounded occurrence)
+    actually ends. Recurrence rules are validated bounded (COUNT/UNTIL) at
+    create/update time, so this always terminates."""
+    dt_start = event_data.get("dateTime")
+    dt_end = event_data.get("endTime")
+    if isinstance(dt_start, str):
+        dt_start = datetime.datetime.fromisoformat(dt_start.replace("Z", "+00:00"))
+    if isinstance(dt_end, str):
+        dt_end = datetime.datetime.fromisoformat(dt_end.replace("Z", "+00:00"))
+    if dt_start is None or dt_end is None:
+        return None
+    if dt_start.tzinfo is None:
+        dt_start = dt_start.replace(tzinfo=datetime.timezone.utc)
+    if dt_end.tzinfo is None:
+        dt_end = dt_end.replace(tzinfo=datetime.timezone.utc)
+
+    recurrence_rule_str = event_data.get("recurrence_rule")
+    if not recurrence_rule_str:
+        return dt_end
+
+    occurrences = _generate_bounded_instance_starts(recurrence_rule_str, dt_start)
+    if not occurrences:
+        return dt_end
+    last_occurrence_start = max(occurrences)
+    return last_occurrence_start + (dt_end - dt_start)
+
+async def _run_auto_renew(db: firestore.AsyncClient) -> Dict[str, Any]:
+    """Clones every autoRenew event (or recurring series) whose effective end
+    fell exactly yesterday, starting the clone the day after. The clone keeps
+    the same recurrence_rule (so a recurring series continues as a fresh
+    bounded series) and autoRenew=True; the original is flipped to
+    autoRenew=False so it's not reprocessed. Assignments are never copied."""
+    yesterday = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=1)).date()
+    renewed = []
+
+    query = db.collection(EVENTS_COLLECTION).where(filter=FieldFilter("autoRenew", "==", True))
+    async for doc in query.stream():
+        event_data = doc.to_dict()
+        last_occurrence_end = _compute_effective_last_occurrence_end(event_data)
+        if not last_occurrence_end or last_occurrence_end.date() != yesterday:
+            continue
+
+        dt_start = event_data.get("dateTime")
+        dt_end = event_data.get("endTime")
+        if isinstance(dt_start, str):
+            dt_start = datetime.datetime.fromisoformat(dt_start.replace("Z", "+00:00"))
+        if isinstance(dt_end, str):
+            dt_end = datetime.datetime.fromisoformat(dt_end.replace("Z", "+00:00"))
+        if dt_start.tzinfo is None:
+            dt_start = dt_start.replace(tzinfo=datetime.timezone.utc)
+        if dt_end.tzinfo is None:
+            dt_end = dt_end.replace(tzinfo=datetime.timezone.utc)
+        occurrence_duration = dt_end - dt_start
+
+        new_start_date = last_occurrence_end.date() + datetime.timedelta(days=1)
+        new_date_time = datetime.datetime.combine(new_start_date, dt_start.timetz())
+        new_end_time = new_date_time + occurrence_duration
+
+        clone_data = {k: v for k, v in event_data.items() if k not in ("createdAt", "updatedAt", "dateTime", "endTime")}
+        clone_data["dateTime"] = new_date_time
+        clone_data["endTime"] = new_end_time
+        clone_data["createdAt"] = firestore.SERVER_TIMESTAMP
+        clone_data["updatedAt"] = firestore.SERVER_TIMESTAMP
+        clone_data["eventName_lower"] = (event_data.get("eventName") or "").lower()
+        clone_data["autoRenew"] = True
+
+        new_doc_ref = db.collection(EVENTS_COLLECTION).document()
+        await new_doc_ref.set(clone_data)
+        await doc.reference.update({"autoRenew": False, "updatedAt": firestore.SERVER_TIMESTAMP})
+
+        renewed.append({"originalEventId": doc.id, "newEventId": new_doc_ref.id, "newDateTime": new_date_time.isoformat()})
+
+    return {"renewedCount": len(renewed), "renewed": renewed}
+
+@router.post("/auto-renew", dependencies=[Depends(require_permission("events", "admin_renew"))])
+async def trigger_auto_renew(db: firestore.AsyncClient = Depends(get_db)):
+    """Finds autoRenew events/series that ended yesterday and clones them to
+    continue. Intended to run nightly; not yet wired to a scheduler, so for
+    now this must be triggered manually (sysadmin-only) via this endpoint."""
+    try:
+        return await _run_auto_renew(db)
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Auto-renew failed: {str(e)}")
 
 @router.get("/{event_id}", response_model=EventWithSignupStatus)
 async def get_event(
